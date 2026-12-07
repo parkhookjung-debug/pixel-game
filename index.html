@@ -8,7 +8,7 @@
   html, body { margin: 0; height: 100%; background: #06060c; overflow: hidden; color: #eee;
     font-family: "Galmuri11", "DungGeunMo", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; }
   canvas { display: block; width: 100vw; height: 100vh; outline: none; image-rendering: pixelated; image-rendering: crisp-edges; cursor: crosshair; }
-  #err { position: fixed; left: 8px; bottom: 8px; color: #e66; font: 12px/1.4 monospace; white-space: pre-wrap; z-index: 99; }
+  #err { position: fixed; left: 8px; bottom: 8px; right: 8px; color: #e66; font: 14px/1.5 system-ui, sans-serif; white-space: pre-wrap; z-index: 99; }
   .hud { position: fixed; pointer-events: none; z-index: 5; opacity: 0; transition: opacity .3s; }
   body.ingame .hud { opacity: 1; }
   #top { left: 12px; top: 10px; display: flex; flex-direction: column; gap: 6px; width: min(300px, 40vw); }
@@ -86,7 +86,8 @@
 <div id="menu"></div>
 <pre id="err"></pre>
 <script>
-  addEventListener('error', (e) => { document.getElementById('err').textContent = String(e.message || e); });
+  const gpuHelp = (m) => /webgl|\[gl\]|link failed|context/i.test(m) ? '\n\n이 브라우저에서 WebGL2 그래픽을 쓸 수 없어요. Chrome·Edge·Firefox 최신 버전에서 열고, 설정에서 "하드웨어 가속"이 켜져 있는지 확인해 주세요.' : '';
+  addEventListener('error', (e) => { const m = String(e.message || e); document.getElementById('err').textContent = m + gpuHelp(m); });
   addEventListener('unhandledrejection', (e) => { document.getElementById('err').textContent = String(e.reason && e.reason.stack || e.reason); });
 </script>
 <script type="module" src="src/main.js"></script>
