@@ -51,6 +51,8 @@ const ramps = [RAMP.skin, RAMP.coat, RAMP.band, RAMP.steel, RAMP.hair, RAMP.grun
   ...FLOORS.flatMap((f) => [f.ramp, f.edge]), ...ELEMS.map((e) => e.ramp), [0xffe06a, 0xff5060, 0x9ae6ff, 0xc6f064, 0xc09aff], RAMP.ink];
 registerPalette('sword', buildPalette({ ramps, colors: FLOORS.map((f) => f.deco) }));
 
+export const ambFor = (stage) => MOODS[(stage - 1) % MOODS.length].amb;
+
 export function envFor(stage) {
   const m = MOODS[(stage - 1) % MOODS.length];
   return {
@@ -337,5 +339,11 @@ export function drawWorldText(ui, g) {
     font.draw(ui, `${p.combo}`, W - 14, 30, { font: BIG, color: p.combo >= 100 ? 0xffe06a : 0xffffff, align: 'right', outline: 0x06060c });
     font.draw(ui, 'HIT', W - 14, 48, { font: FONT_BOLD, color: 0xff5060, align: 'right', outline: 0x06060c });
   }
+}
+/** 예비(Canvas 2D) 렌더러용: 같은 내용을 canvas 글꼴로 */
+export function drawWorldText2d(ui, g) {
+  for (const f of g.floats) ui.text(f.text, Math.round(f.x), Math.round(f.y), f.c, f.text.length > 4 && !/^\d+$/.test(f.text) ? 8 : 7);
+  const p = g.player;
+  if (p.combo >= 3) { ui.text(`${p.combo}`, W - 14, 26, p.combo >= 100 ? 0xffe06a : 0xffffff, 18, 'right'); ui.text('HIT', W - 14, 46, 0xff5060, 9, 'right'); }
 }
 export { ARCHS };

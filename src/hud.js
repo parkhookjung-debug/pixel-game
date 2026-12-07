@@ -34,6 +34,7 @@ export function createHud(g, actions) {
       <h1>검 한 자루</h1><p class="sub">ONE SWORD · 검 한 자루로 세상을 평정하라</p>
       <div class="btns"><button id="bStart" class="big">출정</button><button id="bLab">히든 스킬 실험실</button><button id="bHelp">조작법</button></div>
       <p class="dim">발견한 히든 스킬 ${dex.toLocaleString('ko-KR')} / ${C100_5.toLocaleString('ko-KR')}</p>
+      ${document.body.classList.contains('lite') ? '<p class="dim small">이 기기에서는 WebGL2 엔진을 쓸 수 없어 간이 렌더러(Canvas 2D)로 실행 중</p>' : ''}
       <p class="dim small">렌더링: <a href="https://github.com/xikhar/pixelcore" target="_blank" rel="noopener">pixelcore</a> (WebGL2, MIT)</p></div>`, 'dark');
     $('#bStart').onclick = () => { hide(); mode = 'play'; actions.start(); };
     $('#bLab').onclick = () => lab();

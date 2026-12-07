@@ -1,7 +1,8 @@
 // main.js — pixelcore 앱 하나, 장면 하나. 입력 → sim → 그리기.
 import { createApp, registerSynthAlias } from '../engine/pixelcore.js';
 import { createSim, W, H } from './sim.js';
-import { bakeStage, envFor, rampForEnemy, drawPlayer, drawEnemy, drawProjs, drawFx, drawHidden, drawWorldText } from './render.js';
+import { bakeStage, envFor, ambFor, rampForEnemy, drawPlayer, drawEnemy, drawProjs, drawFx, drawHidden, drawWorldText, drawWorldText2d } from './render.js';
+import { startFallback } from './fallback.js';
 import { createHud } from './hud.js';
 
 const KEYS = {
@@ -66,6 +67,9 @@ const scene = {
   drawUi(ui) {
     if (hud?.mode !== 'title') drawWorldText(ui, g);
   },
+  drawUi2d(ui) {
+    if (hud?.mode !== 'title') drawWorldText2d(ui, g);
+  },
   inspect() { const p = g.player; return { state: g.state, stage: g.stage, phase: g.phase, hp: Math.round(p.hp), combo: p.combo, enemies: g.enemies.length, hidden: g.hiddenSpec?.name ?? null, mode: hud?.mode }; },
   boxes() { const p = g.player; return [{ name: 'hero', x: p.x - 6, y: p.y - 18, w: 12, h: 18 }]; },
 };
@@ -74,11 +78,19 @@ const NOINPUT = { skill: [] };
 function quit() { g.state = 'idle'; g.enemies = []; g.projs = []; g.fx = []; g.parts = []; g.floats = []; g.hidden = null; g.lab = false; rebake(1); }
 
 const canvas = document.getElementById('view');
-app = await createApp({
-  canvas, width: W, height: H, seed: 7, scenes: { game: scene }, initial: 'game',
-  input: { actions: ACTIONS, keys: KEYS, padButtons: {} },
-  audio: { manifest: {}, storageKey: 'oneSword.audio' },
-});
+const OPTS = { input: { actions: ACTIONS, keys: KEYS, padButtons: {} }, audio: { manifest: {}, storageKey: 'oneSword.audio' } };
+// pixelcore 렌더러(WebGL2)가 이 기기에서 안 뜨면 Canvas 2D 예비 렌더러로 같은 게임을 돌린다. ?lite=1 로 강제할 수 있다.
+const forceLite = new URLSearchParams(location.search).has('lite');
+try {
+  if (forceLite) throw new Error('lite mode');
+  app = await createApp({ canvas, width: W, height: H, seed: 7, scenes: { game: scene }, initial: 'game', ...OPTS });
+} catch (err) {
+  console.warn('[one-sword] pixelcore renderer unavailable, using the Canvas 2D fallback:', err);
+  try { app?.stop?.(); } catch { /* 이미 멈춤 */ }
+  bakedStage = 0;
+  app = await startFallback({ scene, width: W, height: H, input: OPTS.input, audio: OPTS.audio, mood: () => ambFor(g.stage) });
+  document.body.classList.add('lite');
+}
 hud = createHud(g, {
   start() { g.startRun(); rebake(1); },
   lab(ids) { g.startLab(ids); rebake(1); },
@@ -87,6 +99,5 @@ hud = createHud(g, {
 let lastT = performance.now();
 (function hudLoop(t) { hud.sync(Math.min(0.1, (t - lastT) / 1000)); lastT = t; requestAnimationFrame(hudLoop); })(lastT);
 hud.title();
-app.start();
-canvas.focus();
+if (!app.fallback) { app.start(); canvas.focus(); }
 globalThis.__game = g;
