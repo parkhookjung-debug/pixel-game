@@ -4,11 +4,11 @@ import {
   bakeScene, Z, rampFrom, buildPalette, registerPalette, hexToLinear,
   shapeRect, shapeBlob, formFlat, formRelief, patternOf, paintSurface, font, scaleFont, FONT_BOLD, FONT_UI,
 } from '../engine/pixelcore.js';
-import { ELEMS, ARCHS } from './data.js?v=mxddhcoy';
-import { SPRITES, drawSprite, spritePixels } from './sprites.js?v=mxddhcoy';
-import { drawParts, trail, part, elemBurst } from './pfx.js?v=mxddhcoy';
-import { W, H, ARENA } from './sim.js?v=mxddhcoy';
-import { FORMS, DYES, dyeOf } from './forge.js?v=mxddhcoy';
+import { ELEMS, ARCHS } from './data.js?v=mxdef2mb';
+import { SPRITES, drawSprite, spritePixels } from './sprites.js?v=mxdef2mb';
+import { drawParts, trail, part, elemBurst } from './pfx.js?v=mxdef2mb';
+import { W, H, ARENA } from './sim.js?v=mxdef2mb';
+import { FORMS, DYES, dyeOf } from './forge.js?v=mxdef2mb';
 
 const TAU = Math.PI * 2;
 
@@ -192,22 +192,30 @@ function arcBand(fx, x, y, rad, a0, a1, w, c, alpha, n = 10) {
   }
 }
 
-const PAL_PLAYER = { h: RAMP.hair[1], b: RAMP.band[2], r: RAMP.band[1], s: RAMP.skin[2], e: 0x06060c, w: RAMP.white[3], c: RAMP.coat[2], d: RAMP.coat[1],
-  y: RAMP.gold[1], l: RAMP.coat[0], k: RAMP.ink[1], m: RAMP.steel[2] };
-function spriteOf(e) { return SPRITES[e.boss ? 'boss' : e.type.startsWith('dummy') ? 'dummy' : e.type] ?? SPRITES.grunt; }
-function palOf(e) {
+export const PAL_PLAYER = { h: RAMP.hair[1], b: RAMP.band[2], r: RAMP.band[1], s: RAMP.skin[2], e: 0x06060c, w: RAMP.white[3], c: RAMP.coat[2], d: RAMP.coat[1],
+  y: RAMP.gold[1], l: RAMP.coat[0], p: RAMP.white[1], k: RAMP.ink[1], m: RAMP.steel[2] };
+function spriteOf(e) { return SPRITES[e.type.startsWith('dummy') ? 'dummy' : e.type] ?? (e.boss ? SPRITES.mid : SPRITES.grunt); }
+export function palOf(e) {
   if (e._pal) return e._pal;
-  const R = e.ramp, evil = e.boss || e.type === 'brute';
-  e._pal = { c: R[2], d: R[1], l: R[0], k: RAMP.ink[1], h: e.type === 'caster' ? R[1] : e.boss ? R[0] : R[1], r: e.boss ? RAMP.band[1] : e.type === 'caster' ? R[3] : RAMP.band[2],
-    s: e.type === 'dummy' || e.type === 'dummyArcher' ? R[3] : RAMP.skin[2], e: evil ? 0xff5060 : 0x06060c, m: e.boss ? RAMP.gold[1] : e.type === 'swarm' ? R[3] : RAMP.steel[2], y: e.boss ? RAMP.gold[1] : RAMP.leather[1], w: RAMP.white[3] };
+  const R = e.ramp, t = e.type, evil = e.boss || t === 'brute' || t === 'swarm', dummy = t.startsWith('dummy');
+  e._pal = { c: R[2], d: R[1], l: R[0], p: R[0], k: RAMP.ink[1], h: R[1], r: RAMP.band[2], s: dummy ? R[3] : RAMP.skin[2], e: evil ? 0xff5060 : 0x06060c,
+    m: RAMP.steel[2], y: RAMP.leather[1], w: RAMP.white[3], t: RAMP.dummy[2] };
+  const P = e._pal;
+  if (t === 'grunt') P.h = RAMP.hair[1];
+  if (t === 'archer') { P.h = R[1]; P.w = RAMP.white[2]; }
+  if (t === 'caster') { P.h = R[1]; P.r = R[3]; P.w = RAMP.gold[2]; P.y = RAMP.gold[1]; }
+  if (t === 'brute') { P.l = RAMP.ink[2]; P.p = RAMP.leather[0]; }
+  if (t === 'swarm') P.m = R[3];
+  if (t === 'mid') { P.r = RAMP.band[1]; P.y = RAMP.gold[1]; P.l = R[0]; P.p = RAMP.ink[2]; }
+  if (t === 'lord') { P.h = R[0]; P.l = RAMP.ink[2]; P.y = RAMP.gold[1]; P.m = RAMP.steel[1]; P.n = RAMP.white[2]; P.r = RAMP.band[1]; P.p = RAMP.ink[2]; }
   return e._pal;
 }
 /** 적이 쓰러질 때: 스프라이트가 픽셀 단위로 흩어진다 */
 export function disintegrate(g, e) {
-  const S = spriteOf(e).idle, sc = e.boss ? 2 : 1;
+  const S = spriteOf(e).idle, sc = 1;
   for (const [x, y, c] of spritePixels(S, e.x, e.y + 1, sc, Math.cos(e.face) < 0, palOf(e))) {
     if (!e.boss && Math.random() < 0.35) continue;
-    const a = Math.atan2(y - (e.y - 8 * sc), x - e.x) + (Math.random() - 0.5), v = 20 + Math.random() * (e.boss ? 120 : 70);
+    const a = Math.atan2(y - (e.y - S.h / 2), x - e.x) + (Math.random() - 0.5), v = 20 + Math.random() * (e.boss ? 120 : 70);
     part(g, x, y + 6, { vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, g: 140, drag: 0.95, life: 0.5 + Math.random() * 0.6, c, shape: 'px', s: sc });
   }
 }
@@ -222,7 +230,7 @@ const RECOVER = 0.16, WIND = 0.2, OVER = 0.18;
 /** 들고 있을 때: 바라보는 쪽 아래로 검끝을 내리고 걸음에 맞춰 흔들린다 */
 function idleAngle(p) { const side = Math.cos(p.face) >= 0 ? 1 : -1; return p.face + 0.75 * side + (p.moving ? Math.sin(p.walk * 1.6) * 0.12 : 0); }
 function swordPose(g, p) {
-  const sh = { x: p.x, y: p.y - 7 }; // 어깨
+  const sh = { x: p.x, y: p.y - 9 }; // 어깨
   if (p.swingT > 0) {
     const k = 1 - p.swingT / p.swingDur, dir = p.swingIdx % 2 ? 1 : -1;
     if (p.thrust) {
@@ -263,9 +271,9 @@ export function drawPlayer(r, g) {
   const drawSword = () => sword(r, g, S.hx + lx, S.hy + ly, S.a, S.len, swinging, behind);
   if (behind) drawSword();
   if (!blink) {
-    const fr = p.dashT > 0 || swinging ? 'a' : p.moving ? (Math.floor(p.walk / 2) % 2 ? 'a' : 'b') : 'idle';
+    const fr = swinging ? 'atk' : p.dashT > 0 ? 'a' : p.moving ? (Math.floor(p.walk / 2) % 2 ? 'a' : 'b') : 'idle';
     // 대시 잔상
-    if (p.dashT > 0) { r.fx.style({ blend: 'add', z: 0 }); for (let i = 1; i <= 3; i++) r.fx.rect(Math.round(p.x - Math.cos(p.dashAng) * i * 7) - 4, Math.round(p.y - Math.sin(p.dashAng) * i * 7) - 13, 8, 12, 0x5a7ac8, 0.25 / i); }
+    if (p.dashT > 0) { r.fx.style({ blend: 'add', z: 0 }); for (let i = 1; i <= 3; i++) r.fx.rect(Math.round(p.x - Math.cos(p.dashAng) * i * 7) - 5, Math.round(p.y - Math.sin(p.dashAng) * i * 7) - 16, 10, 16, 0x5a7ac8, 0.25 / i); }
     drawSprite(r, SPRITES.player[fr], p.x + lx, p.y + 1 + ly - (swinging && S.k > 0.15 && S.k < 0.6 ? 1 : 0), 1, Math.cos(p.face) < 0, PAL_PLAYER, p.hurtT > 0, ST_SPR);
   }
   if (!behind) drawSword();
@@ -290,16 +298,16 @@ export function drawPlayer(r, g) {
   } else p._trail = null;
   if (p.parryWin > 0) { r.fx.style({ blend: 'add', lit: false, gain: 1, z: 0 }); r.fx.ring(p.x, p.y - 6, 14, 1, 0xffffff, p.parryWin / p.parryMax * 0.55); }
   // 플레이어 주변 빛. gi: 0 — GI에 먹이는 빛을 매 프레임 움직이면 저사양 GPU에서 렌더링이 멈춘다
-  r.addLight({ x: p.x, y: p.y - 10, color: hexToLinear(0xffe0b0), intensity: 0.55, radius: 60, kind: 'glow', gi: 0 });
+  r.addLight({ x: p.x, y: p.y - 12, color: hexToLinear(0xffe0b0), intensity: 0.55, radius: 60, kind: 'glow', gi: 0 });
 }
 
 export function drawEnemy(r, g, e) {
   const R = e.ramp, s = e.boss ? 1.9 : e.type === 'brute' ? 1.45 : 1;
   shadow(r, e.x, e.y, e.r);
-  const fl = e.flash > 0, S = spriteOf(e), sc = e.boss ? 2 : 1;
+  const fl = e.flash > 0, S = spriteOf(e), sc = 1, top = S.idle.h + 1;
   const fr = e.moving ? (Math.floor(e.t * 8) % 2 ? 'a' : 'b') : e.tele > 0 ? 'a' : 'idle';
   drawSprite(r, S[fr], e.x, e.y + 1, sc, Math.cos(e.face) < 0, palOf(e), fl, ST_SPR);
-  const hx = e.x + Math.cos(e.face) * 3 * s, hy = e.y - 7 * s + Math.sin(e.face) * 2 * s;
+  const hx = e.x + Math.cos(e.face) * 3 * s, hy = e.y - Math.round(S.idle.h * 0.5) + Math.sin(e.face) * 2 * s;
   const b = r.batch, tele = e.tele > 0, late = tele && e.tele < 0.22;
   // 무기
   b.style(late ? ST_GLINT : { ...ST_FLAT, z: Z.ACTOR - 0.02 });
@@ -340,9 +348,9 @@ export function drawEnemy(r, g, e) {
     }
     r.fx.style({ blend: 'add', lit: false, gain: 1, z: 0 });
     r.fx.ring(e.x, e.y - 6 * s, e.r + 4 + (1 - k) * 8, 1, late ? 0xffffff : 0xff5060, 0.35 + k * 0.4);
-    if (late) { r.fx.star(e.x, e.y - 22 * s, 5, 0xffffff, 1, 1); r.addLight({ x: e.x, y: e.y - 18 * s, color: hexToLinear(0xffffff), intensity: 0.8, radius: 30, kind: 'glow', gi: 0 }); }
+    if (late) { r.fx.star(e.x, e.y - top - 4, 5, 0xffffff, 1, 1); r.addLight({ x: e.x, y: e.y - top, color: hexToLinear(0xffffff), intensity: 0.8, radius: 30, kind: 'glow', gi: 0 }); }
   }
-  if (e.stagger > 0 || e.stun > 0) { r.fx.style({ blend: 'add', lit: false, gain: 1, z: 0 }); for (let i = 0; i < 3; i++) { const a = g.t * 6 + (i / 3) * TAU; r.fx.star(e.x + Math.cos(a) * 6 * s, e.y - 19 * s + Math.sin(a) * 2, 2, 0xffe06a, 0.9, 1); } }
+  if (e.stagger > 0 || e.stun > 0) { r.fx.style({ blend: 'add', lit: false, gain: 1, z: 0 }); for (let i = 0; i < 3; i++) { const a = g.t * 6 + (i / 3) * TAU; r.fx.star(e.x + Math.cos(a) * 6 * s, e.y - top - 2 + Math.sin(a) * 2, 2, 0xffe06a, 0.9, 1); } }
   if (e.groggy > 0) { r.fx.style({ blend: 'add', lit: false, gain: 1, z: 0 }); r.fx.ring(e.x, e.y - 8 * s, e.r + 6, 1, 0xffe06a, 0.6); }
   if (e.burn > 0 && Math.random() < 0.4) g.parts.push({ x: e.x + (Math.random() - 0.5) * 8, y: e.y - 8 * s, vx: 0, vy: -20, life: 0.4, max: 0.4, c: ELEMS[0].ramp[3], s: 1 });
   if (e.poison > 0 && Math.random() < 0.25) g.parts.push({ x: e.x + (Math.random() - 0.5) * 8, y: e.y - 6 * s, vx: 0, vy: -12, life: 0.5, max: 0.5, c: ELEMS[5].ramp[3], s: 1 });
@@ -350,7 +358,7 @@ export function drawEnemy(r, g, e) {
   // 작은 체력바 (보스는 화면 위 HUD)
   if (!e.boss && e.hp < e.maxHp && !e.type.startsWith('dummy')) {
     r.fx.style({ blend: 'alpha', lit: false, gain: 1, z: 0 });
-    r.fx.rect(e.x - 6, e.y - 19 * s, 12, 2, 0x06060c, 0.8); r.fx.rect(e.x - 6, e.y - 19 * s, 12 * Math.max(0, e.hp / e.maxHp), 2, 0xff5060, 0.95);
+    r.fx.rect(e.x - 6, e.y - top - 3, 12, 2, 0x06060c, 0.8); r.fx.rect(e.x - 6, e.y - top - 3, 12 * Math.max(0, e.hp / e.maxHp), 2, 0xff5060, 0.95);
   }
 }
 
