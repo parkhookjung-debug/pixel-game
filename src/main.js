@@ -1,10 +1,10 @@
 // main.js — pixelcore 앱 하나, 장면 하나. 입력 → sim → 그리기.
 import { createApp, registerSynthAlias } from '../engine/pixelcore.js';
-import { createSim, W, H } from './sim.js?v=mxdb4nbn';
-import { bakeStage, envFor, ambFor, rampForEnemy, drawPlayer, drawEnemy, drawProjs, drawFx, drawHidden, drawWorldText, drawWorldText2d, disintegrate } from './render.js?v=mxdb4nbn';
-import { startFallback } from './fallback.js?v=mxdb4nbn';
-import { createHud, loadDex } from './hud.js?v=mxdb4nbn';
-import { loadForge, saveForge, checkUnlocks } from './forge.js?v=mxdb4nbn';
+import { createSim, W, H } from './sim.js?v=mxdb9fvf';
+import { bakeStage, envFor, ambFor, rampForEnemy, drawPlayer, drawEnemy, drawProjs, drawFx, drawHidden, drawWorldText, drawWorldText2d, disintegrate } from './render.js?v=mxdb9fvf';
+import { startFallback } from './fallback.js?v=mxdb9fvf';
+import { createHud, loadDex } from './hud.js?v=mxdb9fvf';
+import { loadForge, saveForge, checkUnlocks, swordOptions } from './forge.js?v=mxdb9fvf';
 
 const KEYS = {
   ArrowLeft: ['left'], KeyA: ['left'], ArrowRight: ['right'], KeyD: ['right'], ArrowUp: ['up'], KeyW: ['up'], ArrowDown: ['down'], KeyS: ['down'],
@@ -21,6 +21,9 @@ registerSynthAlias('hidden_burst', 'explosion', 0.7);
 let app = null, hud = null, bakedStage = 0;
 const forge = loadForge(); // 대장간: 강화 수치와 검혼은 판이 끝나도 남는다
 let saveT = 0;
+// 이번 판에 든 검: 출정할 때 대장간 설정에서 시작해, 스킬 조합에 따라 판 중에 바꿀 수 있다
+const run = { path: forge.path, variant: null, hidden: null };
+const equip = () => g.setSword(forge.lv, run.path, forge.dye, run.hidden, run.variant);
 const SOUND = { swing: ['whoosh', 0.35], hit: ['hit', 0.45], parry: ['sword_parry', 1], deflect: ['sword_deflect', 0.8], hurt: ['hurt', 0.8], kill: ['land', 0.5], dash: ['dash', 0.5],
   skill: ['skill_cast', 0.6], hidden: ['hidden_burst', 1], hiddenTick: ['hit', 0.7], hiddenEnd: ['explosion', 1], groggy: ['growl', 0.8], offer: ['pickup', 0.6], shoot: ['blip', 0.15], soul: ['blip', 0.12] };
 let lastHit = 0;
@@ -113,10 +116,14 @@ try {
   document.body.classList.add('lite');
 }
 hud = createHud(g, {
-  start() { g.setSword(forge.lv, forge.path, forge.dye, forge.hidden); g.newHidden = []; g.startRun(); rebake(1); },
-  lab(ids) { g.setSword(forge.lv, forge.path, forge.dye, forge.hidden); g.startLab(ids); rebake(1); },
+  start() { Object.assign(run, { path: forge.path, variant: null, hidden: forge.hidden }); equip(); g.newHidden = []; g.startRun(); rebake(1); },
+  lab(ids) { Object.assign(run, { path: forge.path, variant: null, hidden: forge.hidden }); equip(); g.startLab(ids); rebake(1); },
   quit() { saveForge(forge); quit(); }, sound, forge,
-  applySword() { g.setSword(forge.lv, forge.path, forge.dye, forge.hidden); },
+  applySword() { Object.assign(run, { path: forge.path, variant: null, hidden: forge.hidden }); equip(); },
+  /** 스킬 조합(skills)으로 고를 수 있는 검들 */
+  swordOptions: (skills) => swordOptions(skills, forge.lv, run),
+  runSword: () => ({ ...run }),
+  pickSword(choice) { Object.assign(run, choice); equip(); },
 });
 let lastT = performance.now();
 (function hudLoop(t) { hud.sync(Math.min(0.1, (t - lastT) / 1000)); lastT = t; requestAnimationFrame(hudLoop); })(lastT);

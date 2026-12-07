@@ -5,7 +5,9 @@
 //   시작 무기의 녹슨 단검 → 기사의 장검 → 무협의 청강검(술 장식) → 다크 판타지의 대검(룬) → 용 무기(곡도·비늘) → 마지막 빛의 검(떠 있는 조각)
 // 특정 게임의 무기를 옮긴 것이 아니라, 아래 수치(길이·폭·코등이 모양·장식)로 픽셀을 절차적으로 찍는다.
 
-import { ELEMS } from './data.js?v=mxdb4nbn';
+import { ELEMS } from './data.js?v=mxdb9fvf';
+
+const mix = (a, b, t) => { const r = ((a >> 16) & 255) + (((b >> 16) & 255) - ((a >> 16) & 255)) * t, g = ((a >> 8) & 255) + (((b >> 8) & 255) - ((a >> 8) & 255)) * t, c = (a & 255) + ((b & 255) - (a & 255)) * t; return (Math.round(r) << 16) | (Math.round(g) << 8) | Math.round(c); };
 
 export const MAX_LV = 15;
 const STORE = 'oneSword.forge.v1';
@@ -77,6 +79,37 @@ export const FORMS = [
     pal: { b: 0xf4f4f8, e: 0xffffff, d: 0xb0a070, f: 0xffd060, g: 0xffd060, G: 0xb08a20, j: 0xff3a3a, h: 0x1a1a22, H: 0xffd060, p: 0xffd060, t: 0xd83a3a, T: 0x8a1e24, o: 0x1a1204, w: 0xffffff },
     game: { len: 17, w: 3, blade: 0xf8f8ff, edge: 0xffffff, guard: 0xffd060, gw: 5, glow: 0xffe890, trail: 0xffe06a } },
 ];
+// ---- 스킬 조합으로 판 중에 고를 수 있는 검: 태극검(천도·마도 속성이 섞임), 속성검 10종(같은 속성 스킬 2개 이상)
+FORMS.push({ run: 'taiji', name: '태극검', en: 'Taiji Blade', perk: '천도의 회복과 마도의 흡혈을 함께: 패링 반격 + 체력 4 회복, 타격마다 0.5 흡혈, 치명타 20%',
+  L: 28, hw: 2, tip: 'point', guard: 'disk', gh: 4, grip: 6, pommel: 2, taiji: true, gem: true, glint: true,
+  pal: { b: 0xe8e8f0, e: 0xffffff, d: 0x14121c, f: 0x2a2836, g: 0x2a2836, G: 0x14121c, j: 0xffffff, h: 0x1a1a22, H: 0xe8e8f0, p: 0xe8e8f0, o: 0x06060a, w: 0xffffff },
+  game: { len: 15, w: 3, blade: 0x8a8a9a, edge: 0xffffff, guard: 0x2a2836, gw: 4, glow: 0xe8e8f0, trail: 0xe8e8f0 } });
+const ELEM_SHAPE = [
+  { curve: -2, serrate: 1, guard: 'wing' }, { hw: 1, L: 28, guard: 'halo', glint: true, fuller: true }, { cracks: true, guard: 'spiky' }, { hw: 1, L: 30, curve: -1, guard: 'wing' },
+  { tip: 'clip', runes: true, guard: 'cross', caps: true }, { serrate: 2, curve: -2, guard: 'horn' }, { fuller: true, glint: true, guard: 'halo' }, { cracks: true, guard: 'horn' },
+  { curve: -3, serrate: 1, guard: 'spiky' }, { float: true, cracks: true, guard: 'wing' },
+];
+ELEMS.forEach((E, i) => { const R = E.ramp; FORMS.push({ elemSword: i, name: `${E.name}검`, en: `${E.key[0].toUpperCase()}${E.key.slice(1)} Blade`,
+  perk: `평타마다 ${E.kr} 효과(${E.desc}), ${E.name} 스킬 피해 +30%`,
+  L: 26, hw: 2, tip: 'point', guard: 'cross', gh: 4, grip: 6, pommel: 2, gem: true, ...ELEM_SHAPE[i],
+  pal: { b: R[2], e: R[4], d: R[0], f: R[3], r: R[4], s: R[1], R: R[1], g: R[1], G: R[0], j: R[4], h: 0x1a1218, H: R[1], p: R[1], o: mix(0x000000, R[0], 0.4), w: 0xffffff },
+  game: { len: 15, w: 3, blade: R[2], edge: R[4], guard: R[1], gw: 4, glow: R[3], trail: R[3] } }); });
+export const formIndex = (pred) => FORMS.findIndex(pred);
+/** 속성이 기우는 쪽: 천도(빙결·뇌전·바람·신성·공허) / 마도(화염·대지·맹독·암흑·혈기) */
+export const ELEM_SIDE = ['dark', 'light', 'light', 'light', 'dark', 'dark', 'light', 'dark', 'dark', 'light'];
+/** 지금 스킬 조합으로 고를 수 있는 검들. cur = { path, variant, hidden } (지금 든 검) */
+export function swordOptions(skills, lv, cur) {
+  const list = skills.filter(Boolean), tier = tierOf(lv), cnt = new Map();
+  let L = 0, Dk = 0;
+  for (const sk of list) { cnt.set(sk.elem, (cnt.get(sk.elem) ?? 0) + 1); if (ELEM_SIDE[sk.elem] === 'light') L++; else Dk++; }
+  const opts = [], same = (c) => (c.variant ?? null) === (cur.variant ?? null) && (c.variant || ((c.path ?? cur.path) === cur.path && (c.hidden ?? null) === (cur.hidden ?? null)));
+  const add = (choice, form, why) => { if (!same(choice)) opts.push({ choice, form, why }); };
+  if (tier >= 3 && L >= 1) add({ path: 'light', variant: null, hidden: null }, formOf(lv, 'light'), `천도 속성 스킬 ${L}개`);
+  if (tier >= 3 && Dk >= 1) add({ path: 'dark', variant: null, hidden: null }, formOf(lv, 'dark'), `마도 속성 스킬 ${Dk}개`);
+  if (L >= 2 && Dk >= 2) add({ path: cur.path, variant: 'taiji', hidden: null }, formIndex((f) => f.run === 'taiji'), `천도 ${L} · 마도 ${Dk} — 두 길이 섞였다`);
+  for (const [el, n] of cnt) if (n >= 2) add({ path: cur.path, variant: 'e' + el, hidden: null }, formIndex((f) => f.elemSword === el), `${ELEMS[el].name} 스킬 ${n}개`);
+  return opts;
+}
 /** 히든 검 해금 조건. st = 대장간 기록, dex = 발견한 히든 스킬 수. [현재, 목표] */
 export const HIDDEN_SWORDS = [
   { key: 'nameless', hint: '천하를 3번 평정하라', prog: (st) => [st.stats.clears, 3] },
@@ -127,12 +160,15 @@ export const rateOf = (lv) => [1, 1, 1, 1, 1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.45, 0.4
 export const bonusOf = (st) => Math.min(1, rateOf(st.lv) + st.fails * rateOf(st.lv) * 0.5);
 
 /** 검 능력치: 평타 피해 배율, 사거리 보너스, 단계·모양, 능력 */
-export function swordStats(lv, path = 'light', dye = 'base', hidden = null) {
+export function swordStats(lv, path = 'light', dye = 'base', hidden = null, variant = null) {
   const tier = tierOf(lv), dark = path === 'dark';
   const st = { lv, tier, path, dye, hidden, form: formOf(lv, path), dmg: (1 + 0.07 * lv) * (dark && tier >= 5 ? 1.25 : 1), reach: lv * 0.5,
     wave: tier >= 1, crit: tier >= 2 ? 0.15 : 0, counter: tier >= 3, holy: !dark && tier >= 3,
     shadow: !dark && tier >= 4, leech: dark && tier >= 4 ? 0.7 : 0, heaven: !dark && tier >= 5, ruin: dark && tier >= 5,
     comboCap: 300, speedCap: 150, parryWin: tier >= 3 ? 0.18 : 0.14, parryMul: 1, hiddenMul: 1, gaugeMul: !dark && tier >= 5 ? 1.5 : 1, allElem: false, berserk: false };
+  st.variant = variant; st.elemSword = null;
+  if (variant === 'taiji') { Object.assign(st, { form: formIndex((f) => f.run === 'taiji'), holy: true, counter: true, leech: Math.max(st.leech, 0.5), crit: Math.max(st.crit, 0.2), parryWin: Math.max(st.parryWin, 0.18) }); return st; }
+  if (variant && variant[0] === 'e') { const el = +variant.slice(1); st.elemSword = el; st.form = formIndex((f) => f.elemSword === el); return st; }
   const H = hidden ? hiddenSword(hidden) : null;
   if (!H) return st;
   st.form = H.form;
@@ -172,7 +208,6 @@ export function enhance(st, rnd = Math.random) {
 // 홈(fuller)은 파인 듯 위가 밝고 안이 어둡고, 비스듬한 반사광 두 줄, 금속 부품은 위 모서리 밝게·아래 어둡게,
 // 손잡이는 사선으로 감고, 외곽선은 옆 색을 어둡게 한 색(sel-out)이라 덩어리가 부드럽다.
 const Q = 2;
-const mix = (a, b, t) => { const r = ((a >> 16) & 255) + (((b >> 16) & 255) - ((a >> 16) & 255)) * t, g = ((a >> 8) & 255) + (((b >> 8) & 255) - ((a >> 8) & 255)) * t, c = (a & 255) + ((b & 255) - (a & 255)) * t; return (Math.round(r) << 16) | (Math.round(g) << 8) | Math.round(c); };
 const hash = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };
 const cache = new Map();
 /** 검 한 자루의 픽셀: { w, h, px: Int32Array(색, 빈칸 -1) } */
@@ -245,6 +280,7 @@ export function swordPixels(form, dye = 'base') {
       const yc = y + 0.5; if (yc < topY - 0.15 || yc > botY + 0.15) continue;
       const v = (yc - c0) / w; // -1 위(날) … +1 아래(등)
       let c;
+      if (T.taiji) { const bnd = Math.sin(t * Math.PI * 2.2 + 0.4) * 0.6; c = v < bnd ? (v < -0.7 ? 0xffffff : v < bnd - 0.25 ? P.b : mix(P.b, 0x8a8a9a, 0.5)) : (v > 0.7 ? 0x06060a : v > bnd + 0.25 ? P.d : P.f); } else
       if (T.rainbow) { const f = Math.min(8.999, t * 9), i0 = Math.floor(f), E = ELEMS[i0].ramp, F = ELEMS[i0 + 1].ramp, k2 = Math.round((f - i0) * 3) / 3, ri = v < -0.6 ? 4 : v < -0.1 ? 3 : v < 0.5 ? 2 : 1; c = mix(E[ri], F[ri], k2); }
       else c = R[v < -0.72 ? 5 : v < -0.3 ? 4 : v < 0.2 ? 3 : v < 0.65 ? 2 : 1];
       if (y === Math.ceil(botY) || yc > botY - 0.6) c = T.rainbow ? c : R[0];

@@ -4,11 +4,11 @@ import {
   bakeScene, Z, rampFrom, buildPalette, registerPalette, hexToLinear,
   shapeRect, shapeBlob, formFlat, formRelief, patternOf, paintSurface, font, scaleFont, FONT_BOLD, FONT_UI,
 } from '../engine/pixelcore.js';
-import { ELEMS, ARCHS } from './data.js?v=mxdb4nbn';
-import { SPRITES, drawSprite, spritePixels } from './sprites.js?v=mxdb4nbn';
-import { drawParts, trail, part, elemBurst } from './pfx.js?v=mxdb4nbn';
-import { W, H, ARENA } from './sim.js?v=mxdb4nbn';
-import { FORMS, DYES, dyeOf } from './forge.js?v=mxdb4nbn';
+import { ELEMS, ARCHS } from './data.js?v=mxdb9fvf';
+import { SPRITES, drawSprite, spritePixels } from './sprites.js?v=mxdb9fvf';
+import { drawParts, trail, part, elemBurst } from './pfx.js?v=mxdb9fvf';
+import { W, H, ARENA } from './sim.js?v=mxdb9fvf';
+import { FORMS, DYES, dyeOf } from './forge.js?v=mxdb9fvf';
 
 const TAU = Math.PI * 2;
 
@@ -119,6 +119,7 @@ function swordLook(g) {
   const sw = g.sword, T = FORMS[sw.form].game, D = dyeOf(sw.dye), inf = g.infuse;
   const look = { T, blade: D.b ?? T.blade, edge: D.e ?? T.edge, glow: T.glow, trail: D.trail ?? T.trail, el: null, n: 0 };
   if (T.rainbow) look.blade = ELEMS[Math.floor(g.t * 6) % 10].ramp[2];
+  if (sw.elemSword != null) { const R = ELEMS[sw.elemSword].ramp; look.el = sw.elemSword; look.n = 2; look.core = R[4]; return look; }
   if (inf) { const R = ELEMS[inf.main].ramp; look.el = inf.main; look.n = inf.count; look.edge = R[3]; look.glow = R[2]; look.trail = R[3]; look.core = R[4]; }
   return look;
 }

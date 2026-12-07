@@ -1,8 +1,8 @@
 // hud.js — 한국어가 필요한 화면(HUD, 메뉴, 스킬 카드, 히든 스킬 이름)은 DOM으로 그린다.
 // pixelcore의 비트맵 폰트는 ASCII만 있어서, 게임 화면 위 숫자·영문 알림만 캔버스에 그린다.
-import { SKILLS, ELEMS, ARCHS, genHidden, C100_5 } from './data.js?v=mxdb4nbn';
-import { STAGES } from './sim.js?v=mxdb4nbn';
-import { FORMS, PATHS, DYES, HIDDEN_SWORDS, hiddenSword, MAX_LV, tierOf, formOf, costOf, rateOf, bonusOf, swordStats, enhance, saveForge, paintSword } from './forge.js?v=mxdb4nbn';
+import { SKILLS, ELEMS, ARCHS, genHidden, C100_5 } from './data.js?v=mxdb9fvf';
+import { STAGES } from './sim.js?v=mxdb9fvf';
+import { FORMS, PATHS, DYES, HIDDEN_SWORDS, hiddenSword, MAX_LV, tierOf, formOf, costOf, rateOf, bonusOf, swordStats, enhance, saveForge, paintSword } from './forge.js?v=mxdb9fvf';
 
 const $ = (sel) => document.querySelector(sel);
 const hex = (c) => '#' + c.toString(16).padStart(6, '0');
@@ -60,8 +60,7 @@ export function createHud(g, actions) {
       <div class="anvil"><canvas id="fcv"></canvas></div>
       <div class="fname">${esc(swordName(lv))} <small>${esc(X.en)}</small></div>
       <div class="fstat">평타 피해 ×${st.dmg.toFixed(2)} · 사거리 +${st.reach.toFixed(1)} · 판 중에 고른 스킬의 속성이 검에 깃든다</div>
-      <div class="paths">${Object.entries(PATHS).map(([k, P]) => `<button class="path ${F.path === k ? 'sel' : ''} ${k}" data-p="${k}"><b>${esc(P.name)}</b><small>${esc(P.desc)}</small></button>`).join('')}</div>
-      <p class="dim small">${lv < 9 ? '+9부터 고른 길의 검으로 자란다. 길은 언제든 무료로 바꿀 수 있다.' : '길은 언제든 무료로 바꿀 수 있다 — 같은 강화 수치로 다른 검이 된다.'}</p>
+      <div class="paths">${Object.entries(PATHS).map(([k, P]) => `<button class="path ${F.path === k ? 'sel' : ''} ${k}" data-p="${k}"><b>${esc(P.name)}</b></button>`).join('')}</div>
       <div class="tiers">${[0, 1, 2, 3, 4, 5, 6, 7, 8].map(formCell).join('')}</div>
       <div class="dyes"><span>검 색</span>${DYES.map((D) => { const open = F.total >= D.need; const sw = D.b != null ? `linear-gradient(90deg,${c(D.d)},${c(D.b)},${c(D.e)})` : `linear-gradient(90deg,${c(X.pal.d)},${c(X.pal.b)},${c(X.pal.e)})`;
         return `<button class="dye ${F.dye === D.key ? 'sel' : ''}" data-d="${D.key}" ${open ? '' : 'disabled'} title="${open ? '' : `검혼을 누적 ${D.need} 모으면 열림`}"><i style="background:${sw}"></i>${esc(D.name)}${open ? '' : `<small>누적 ${D.need}</small>`}</button>`; }).join('')}</div>
@@ -159,7 +158,32 @@ export function createHud(g, actions) {
     });
     actions.sound('offer');
   }
-  function finish(card, slot) { hide(); mode = 'play'; g.choose(card, slot); }
+  function finish(card, slot) {
+    // 스킬을 고른 뒤: 새 스킬 조합에 검이 반응하면 바꿀 검을 고른다 (같은 선택지를 거듭 묻지 않는다)
+    if (card && card !== 'heal' && !g.lab) {
+      const skills = g.player.skills.slice(); let i = slot ?? skills.findIndex((q, k) => !q && k < g.player.slots); if (i < 0) i = 0; skills[i] = card;
+      const opts = actions.swordOptions(skills), sig = opts.map((o) => o.form).join(',');
+      if (opts.length && sig !== lastSwordSig) { lastSwordSig = sig; swordPick(opts, () => { hide(); mode = 'play'; g.choose(card, slot); }); return; }
+    }
+    hide(); mode = 'play'; g.choose(card, slot);
+  }
+  let lastSwordSig = '';
+  function swordPick(opts, done) {
+    mode = 'pick';
+    const cur = g.sword, CF = FORMS[cur.form];
+    const cell = (form, why, i, keep) => { const Y = FORMS[form];
+      return `<button class="card swc ${keep ? 'keep' : ''}" data-i="${i}" style="--c:#${(Y.game.glow || Y.game.edge).toString(16).padStart(6, '0')}">
+        <canvas data-f="${form}"></canvas><div class="cname">${keep ? '그대로 — ' : ''}${esc(Y.name)}</div><div class="ctag">${esc(why)}</div><div class="cdesc">${esc(Y.perk)}</div></button>`; };
+    show(`<div class="panel pick"><h2>검이 반응한다</h2><p class="dim">고른 스킬의 조합에 따라 이번 판의 검을 바꿀 수 있다</p>
+      <div class="cards">${cell(cur.form, '지금 든 검', -1, true)}${opts.map((o, i) => cell(o.form, o.why, i)).join('')}</div></div>`);
+    menu.querySelectorAll('canvas[data-f]').forEach((cv) => paintSword(cv, +cv.dataset.f, 4, +cv.dataset.f === cur.form ? F.dye : 'base'));
+    menu.querySelectorAll('.swc').forEach((b) => b.onclick = () => {
+      const i = +b.dataset.i;
+      if (i >= 0) { actions.pickSword(opts[i].choice); showBanner(`${FORMS[opts[i].form].name}(으)로 바뀌었다`, opts[i].why); actions.sound('parry'); }
+      done();
+    });
+    void CF;
+  }
 
   function pause() {
     if (mode !== 'play') return false;
@@ -196,6 +220,7 @@ export function createHud(g, actions) {
     if (name === 'banner') showBanner(d.title, d.sub, d.boss);
     else if (name === 'hsword') { const Y = FORMS[hiddenSword(d).form]; showBanner(`히든 검 해금 — ${Y.name}`, `대장간에서 장착할 수 있다 · ${Y.perk}`, true); }
     else if (name === 'infuse') { if (!g.lab) showBanner(`검에 ${ELEMS[d.main].name}의 기운이 깃들었다`, `평타에도 ${ELEMS[d.main].kr} 효과 — ${ELEMS[d.main].desc}`); }
+    else if (name === 'stage' && d === 1) { lastSwordSig = ''; showBanner(`제${d}장 · ${STAGES[d - 1].name}`, '검 한 자루로 세상을 평정하라'); }
     else if (name === 'stage') showBanner(`제${d}장 · ${STAGES[d - 1].name}`, d === 1 ? '검 한 자루로 세상을 평정하라' : '다음 땅으로');
     else if (name === 'offer') offer(d);
     else if (name === 'dead') setTimeout(() => end(false), 900);

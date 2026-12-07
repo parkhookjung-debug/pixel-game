@@ -1,8 +1,8 @@
 // sim.js — 전투와 스테이지 진행. 그리기와 DOM은 모른다: render.js가 이 상태를 읽어 그리고, hud.js가 메뉴를 띄운다.
 // 1/60초 고정 틱으로만 움직인다 (pixelcore의 app 루프가 update(dt)를 부른다).
-import { elemBurst, hitSpark, stepParts } from './pfx.js?v=mxdb4nbn';
-import { SKILLS, ELEMS, ARCHS, genHidden } from './data.js?v=mxdb4nbn';
-import { swordStats } from './forge.js?v=mxdb4nbn';
+import { elemBurst, hitSpark, stepParts } from './pfx.js?v=mxdb9fvf';
+import { SKILLS, ELEMS, ARCHS, genHidden } from './data.js?v=mxdb9fvf';
+import { swordStats } from './forge.js?v=mxdb9fvf';
 
 export const W = 384, H = 216;
 export const ARENA = { x0: 12, y0: 22, x1: W - 12, y1: H - 10 };
@@ -146,7 +146,7 @@ export function createSim(hooks = {}) {
   const P = () => g.player;
   g.after = (sec, fn) => g.timers.push({ t: sec, fn });
   /** 강화 수치를 검에 반영 (main이 대장간 상태로 부른다) */
-  g.setSword = (lv, path, dye, hidden) => { g.sword = swordStats(lv, path, dye, hidden); };
+  g.setSword = (lv, path, dye, hidden, variant) => { g.sword = swordStats(lv, path, dye, hidden, variant); };
 
   // ---- 입력 → 플레이어 -----------------------------------------------------------------------------------------
   function updatePlayer(dt, I) {
@@ -211,7 +211,9 @@ export function createSim(hooks = {}) {
       // 악검 멸천: 빈사의 일반 적은 처형
       if (sw.ruin && !e.dead && !e.boss && e.hp > 0 && e.hp < e.maxHp * 0.2 && !e.type.startsWith('dummy')) { e.hp = 0; g.floatText(e.x, e.y - 16, 'RUIN', 0xc040ff, 0.7); kill(e); }
       // 스킬 속성이 깃든 검: 평타에도 그 속성 효과가 가끔 터진다 (같은 속성 스킬이 많을수록 자주)
-      const inf = g.infuse;
+      // 속성검: 매 타격 그 속성 효과
+      if (sw.elemSword != null && !e.dead) { applyElem(e, sw.elemSword, dmg * 0.5, {}); if (Math.random() < 0.5) elemBurst(g, sw.elemSword, e.x, e.y - 4, 0.4); }
+      const inf = sw.elemSword != null ? null : g.infuse;
       if (inf && !e.dead && Math.random() < 0.12 + 0.08 * inf.count + (sw.allElem ? 0.2 : 0)) { const el = sw.allElem ? inf.elems[Math.floor(Math.random() * inf.elems.length)] : inf.main; applyElem(e, el, dmg * 0.5, {}); elemBurst(g, el, e.x, e.y - 4, 0.45); }
       p.combo++; p.comboT = 1.6; p.maxCombo = Math.max(p.maxCombo, p.combo); gain(0.6);
     }
@@ -380,7 +382,7 @@ export function createSim(hooks = {}) {
     const p = P(), sk = p.skills[i];
     if (!sk || p.cds[i] > 0 || g.hidden) return;
     p.cds[i] = sk.cd;
-    const E = ELEMS[sk.elem].key, m = E === 'blood' ? 1.4 : 1, rm = E === 'wind' ? 1.3 : 1, el = sk.elem, a0 = p.face;
+    const E = ELEMS[sk.elem].key, m = (E === 'blood' ? 1.4 : 1) * (g.sword.elemSword === sk.elem ? 1.3 : 1), rm = E === 'wind' ? 1.3 : 1, el = sk.elem, a0 = p.face;
     if (E === 'blood') p.hp = Math.max(1, p.hp - 3);
     g.emit('skill', sk); elemBurst(g, el, p.x, p.y - 4, 1.3);
     const wave = (a, dmg, r, life = 1.1, sp = 230) => g.projs.push({ x: p.x + Math.cos(a) * 8, y: p.y + Math.sin(a) * 8, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: r * rm, dmg: dmg * m, hostile: false, pierce: true, life, kind: 'crescent', elem: el, a });

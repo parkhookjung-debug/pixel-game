@@ -1,0 +1,4 @@
+<!DOCTYPE html><meta charset="utf-8"><body style="background:#0e0e16;margin:0;padding:14px;display:grid;grid-template-columns:1fr 1fr;gap:10px 24px;width:960px;color:#dde;font:14px sans-serif"><script type="module">
+import { paintSword, FORMS } from '/src/forge.js';
+for (let t = 15; t < FORMS.length; t++) { const d = document.createElement('div'); const c = document.createElement('canvas'); paintSword(c, t, 6); d.append(c); const n = document.createElement('div'); n.textContent = FORMS[t].name; d.append(n); document.body.append(d); }
+</script></body>

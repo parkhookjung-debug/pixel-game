@@ -91,8 +91,9 @@
   .hsh { margin: 14px 0 4px; font-size: 17px; color: #ffe6a0; } .hsh small { font-size: 12px; color: #889; font-weight: 400; }
   .hsw .tier { position: relative; } .hsw .tier:not(.on) span { color: #99a; } .heq { margin-top: 5px; padding: 3px 10px; font-size: 12px; }
   .newhs { margin: 10px 0; color: #ffe6a0; font-size: 16px; text-shadow: 0 0 10px #ffe06a80; }
+  .swc canvas { image-rendering: pixelated; display: block; margin: 0 auto 8px; max-width: 100%; } .swc.keep { opacity: .85; }
   .paths { display: flex; gap: 8px; justify-content: center; margin: 10px 0 2px; }
-  .path { display: flex; flex-direction: column; min-width: 200px; } .path small { color: #aab; font-size: 12px; }
+  .path { min-width: 160px; }
   .path.light.sel { border-color: #ffe890; box-shadow: 0 0 12px #ffe89080; } .path.dark.sel { border-color: #b04aff; box-shadow: 0 0 12px #b04aff80; }
   .dyes { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; margin: 8px 0; font-size: 13px; }
   .dye { padding: 4px 8px; font-size: 13px; display: flex; align-items: center; gap: 5px; } .dye i { display: inline-block; width: 18px; height: 10px; border: 1px solid #000; }
@@ -125,6 +126,6 @@
   addEventListener('error', (e) => { const m = String(e.message || e); if (toLite(m)) return; document.getElementById('err').textContent = m + gpuHelp(m); });
   addEventListener('unhandledrejection', (e) => { const m = String(e.reason && e.reason.stack || e.reason); if (toLite(m)) return; document.getElementById('err').textContent = m; });
 </script>
-<script type="module" src="src/main.js?v=mxdb4nbn"></script>
+<script type="module" src="src/main.js?v=mxdb9fvf"></script>
 </body>
 </html>
