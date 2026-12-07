@@ -9,7 +9,11 @@ g.startRun();
 let t = 0, hiddenCasts = 0;
 const swaps = [];
 const counts = {};
-while (t < 60 * 60 * 25 && g.state !== 'victory' && g.state !== 'dead') {
+const ENDLESS = +(process.env.ENDLESS ?? 0); // ENDLESS=5 → 천하 평정 뒤 무한 모드 5분
+let endlessDone = false;
+while (t < 60 * 60 * 40 && g.state !== 'dead') {
+  if (g.state === 'victory') { if (!ENDLESS || endlessDone) break; endlessDone = true; g.startEndless(true); }
+  if (g.endless && g.endless.t > ENDLESS * 60) break;
   if (offer) {
     const o = offer; offer = null; g.choose(o.cards[0], o.full ? Math.floor(Math.random() * 5) : undefined);
     // 스킬 조합에 따른 검 선택지 중 하나를 무작위로 든다
@@ -26,4 +30,5 @@ while (t < 60 * 60 * 25 && g.state !== 'victory' && g.state !== 'dead') {
 for (const l of log) counts[l] = (counts[l] ?? 0) + 1;
 console.log('state', g.state, 'stage', g.stage, 'phase', g.phase, 'minutes', (t / 3600).toFixed(1), 'kills', g.kills, 'slots', g.player.slots, 'skills', g.player.skills.filter(Boolean).length, 'sword', '+' + g.sword.lv, 'souls', g.runSouls);
 console.log(counts, 'hidden casts', hiddenCasts, 'hidden', g.hiddenSpec?.name, 'sword swaps', swaps.join(' → '));
-if (g.state !== 'victory') process.exitCode = 1;
+if (g.endless) console.log('endless', g.endless.t.toFixed(0) + 's', 'bosses', g.endless.bosses, 'stage', g.stage, 'enemies', g.enemies.length, 'slots', g.player.slots);
+if (!(g.state === 'victory' || (ENDLESS && g.endless))) process.exitCode = 1;

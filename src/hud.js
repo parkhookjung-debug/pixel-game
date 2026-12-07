@@ -1,8 +1,8 @@
 // hud.js — 한국어가 필요한 화면(HUD, 메뉴, 스킬 카드, 히든 스킬 이름)은 DOM으로 그린다.
 // pixelcore의 비트맵 폰트는 ASCII만 있어서, 게임 화면 위 숫자·영문 알림만 캔버스에 그린다.
-import { SKILLS, ELEMS, ARCHS, genHidden, C100_5 } from './data.js?v=mxdb9ryq';
-import { STAGES } from './sim.js?v=mxdb9ryq';
-import { FORMS, PATHS, DYES, HIDDEN_SWORDS, hiddenSword, MAX_LV, tierOf, formOf, costOf, rateOf, bonusOf, swordStats, enhance, saveForge, paintSword } from './forge.js?v=mxdb9ryq';
+import { SKILLS, ELEMS, ARCHS, genHidden, C100_5 } from './data.js?v=mxddhcoy';
+import { STAGES } from './sim.js?v=mxddhcoy';
+import { FORMS, PATHS, DYES, HIDDEN_SWORDS, hiddenSword, MAX_LV, tierOf, formOf, costOf, rateOf, bonusOf, swordStats, enhance, saveForge, paintSword } from './forge.js?v=mxddhcoy';
 
 const $ = (sel) => document.querySelector(sel);
 const hex = (c) => '#' + c.toString(16).padStart(6, '0');
@@ -30,14 +30,15 @@ export function createHud(g, actions) {
   function hide() { menu.className = ''; menu.innerHTML = ''; }
 
   const F = actions.forge; // 대장간 진행 상태 (main이 불러 둠)
+  const clock = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
   const curForm = (lv = F.lv) => (F.hidden && F.unlocked.includes(F.hidden) ? hiddenSword(F.hidden).form : formOf(lv, F.path));
   const swordName = (lv) => `+${lv} ${FORMS[curForm(lv)].name}`;
   function title() {
     mode = 'title'; const dex = Object.keys(loadDex()).length;
     show(`<div class="panel title">
       <h1>검 한 자루</h1><p class="sub">ONE SWORD · 검 한 자루로 세상을 평정하라</p>
-      <div class="btns"><button id="bStart" class="big">출정</button><button id="bForge">대장간</button><button id="bLab">히든 스킬 실험실</button><button id="bHelp">조작법</button></div>
-      <p class="swordline">${esc(swordName(F.lv))} · 검혼 ${F.souls.toLocaleString('ko-KR')}</p>
+      <div class="btns"><button id="bStart" class="big">출정</button>${F.stats.clears > 0 ? '<button id="bEndless" class="big endless">무한 모드</button>' : ''}<button id="bForge">대장간</button><button id="bLab">히든 스킬 실험실</button><button id="bHelp">조작법</button></div>
+      <p class="swordline">${esc(swordName(F.lv))} · 검혼 ${F.souls.toLocaleString('ko-KR')}${F.stats.bestEndless ? ` · 무한 모드 최고 ${clock(F.stats.bestEndless)}` : ''}</p>
       <p class="dim">발견한 히든 스킬 ${dex.toLocaleString('ko-KR')} / ${C100_5.toLocaleString('ko-KR')}</p>
       ${document.body.classList.contains('lite') ? '<p class="dim small">이 기기에서는 WebGL2 엔진을 쓸 수 없어 간이 렌더러(Canvas 2D)로 실행 중</p>' : ''}
       <p class="dim small">렌더링: <a href="https://github.com/xikhar/pixelcore" target="_blank" rel="noopener">pixelcore</a> (WebGL2, MIT)</p></div>`, 'dark');
@@ -45,6 +46,7 @@ export function createHud(g, actions) {
     $('#bLab').onclick = () => lab();
     $('#bHelp').onclick = () => help(title);
     $('#bForge').onclick = () => forge(title);
+    if ($('#bEndless')) $('#bEndless').onclick = () => { hide(); mode = 'play'; actions.endless(false); };
   }
 
   // ---- 대장간: 검혼으로 검 강화 ----------------------------------------------------------------------------------
@@ -109,6 +111,7 @@ export function createHud(g, actions) {
       <tr><td>튕겨내기</td><td>날아오는 화살·마탄에 맞춰 평타를 누르면 쏜 적에게 되돌려 보낸다. 대신 <b>내 연타가 끊긴다</b></td></tr>
       <tr><td>보스 그로기</td><td>보스를 3번 패링하면 그로기: 받는 피해 2배</td></tr>
       <tr><td>대시</td><td>Space / Shift (잠깐 무적)</td></tr>
+      <tr><td>몰려오는 적</td><td>작은 도깨비 떼는 닿기만 해도 아프다 — 베어 넘기거나 대시로 빠져나간다. 정해진 시간을 버티면 보스가 온다</td></tr>
       <tr><td>스킬</td><td>1 ~ 5 — 슬롯은 스테이지를 진행하며 열린다 (1장 중간보스·최종보스, 2장 중간보스·최종보스)</td></tr>
       <tr><td>히든 스킬</td><td>R — 스킬 5개가 모이면 그 조합만의 풀스크린 히든 스킬이 열린다. 게이지 100에서 발동</td></tr>
       <tr><td>일시정지</td><td>Esc</td></tr></table>
@@ -200,14 +203,17 @@ export function createHud(g, actions) {
   }
   function resume() { hide(); mode = 'play'; g.paused = false; }
   function end(win) {
-    mode = 'end'; const p = g.player;
-    show(`<div class="panel ${win ? 'win' : ''}"><h2>${win ? '천하 평정' : '쓰러졌다'}</h2>
-      <p class="sub">${win ? '검 한 자루로 다섯 땅을 모두 평정했다.' : `${g.stage}장 · ${esc(STAGES[g.stage - 1].name)}에서`}</p>
-      <table class="stats"><tr><td>처치</td><td>${g.kills}</td></tr><tr><td>최대 연타</td><td>${p.maxCombo}</td></tr><tr><td>모은 검혼</td><td>${g.runSouls} <span class="dim">(보유 ${F.souls})</span></td></tr></table>
+    mode = 'end'; const p = g.player, E = g.endless;
+    const head = E ? '무한 모드 종료' : win ? '천하 평정' : '쓰러졌다';
+    const sub = E ? `${clock(E.t)} 버텼다${E.t >= (F.stats.bestEndless ?? 0) - 0.5 ? ' — 최고 기록!' : ` (최고 ${clock(F.stats.bestEndless ?? 0)})`}` : win ? '검 한 자루로 다섯 땅을 모두 평정했다. 그래도 적은 끝없이 몰려온다…' : `${g.stage}장 · ${esc(STAGES[g.stage - 1].name)}에서`;
+    show(`<div class="panel ${win || E ? 'win' : ''}"><h2>${head}</h2>
+      <p class="sub">${sub}</p>
+      <table class="stats"><tr><td>처치</td><td>${g.kills}</td></tr><tr><td>최대 연타</td><td>${p.maxCombo}</td></tr><tr><td>모은 검혼</td><td>${g.runSouls} <span class="dim">(보유 ${F.souls})</span></td></tr>${E ? `<tr><td>쓰러뜨린 보스</td><td>${E.bosses}</td></tr>` : ''}</table>
       ${g.newHidden?.length ? `<div class="newhs">히든 검 해금: ${g.newHidden.map((k) => `<b>${esc(FORMS[hiddenSword(k).form].name)}</b>`).join(', ')} — 대장간에서 장착</div>` : ''}
       ${g.hiddenSpec ? hiddenCard(g.hiddenSpec) : ''}
-      <div class="btns"><button id="bAgain" class="big">다시 출정</button><button id="bForge">대장간</button><button id="bTitle">타이틀로</button></div></div>`, 'dark');
-    $('#bAgain').onclick = () => { hide(); mode = 'play'; actions.start(); };
+      <div class="btns">${win ? '<button id="bEndless" class="big endless">무한 모드로 계속</button>' : ''}<button id="bAgain" class="${win ? '' : 'big'}">${E ? '무한 모드 다시' : '다시 출정'}</button><button id="bForge">대장간</button><button id="bTitle">타이틀로</button></div></div>`, 'dark');
+    $('#bAgain').onclick = () => { hide(); mode = 'play'; if (E) actions.endless(false); else actions.start(); };
+    if (win) $('#bEndless').onclick = () => { hide(); mode = 'play'; actions.endless(true); };
     $('#bForge').onclick = () => forge(() => end(win));
     $('#bTitle').onclick = () => { actions.quit(); title(); };
   }
@@ -251,7 +257,8 @@ export function createHud(g, actions) {
     $('#gFill').style.width = `${hasH ? p.gauge : 0}%`;
     $('#gText').textContent = hasH ? (p.gauge >= 100 ? `R · ${g.hiddenSpec.name}` : `히든 ${Math.floor(p.gauge)}%`) : `히든 스킬: 스킬 ${p.skills.filter(Boolean).length}/5`;
     const st = STAGES[g.stage - 1];
-    $('#stage').textContent = g.lab ? '히든 스킬 실험실 · Esc 나가기' : `제${g.stage}장 ${st.name} · ${{ wave1: '잡병', mid: '중간 보스', wave2: '잔당', boss: '최종 보스', cleared: '정리', intro: '' }[g.phase] ?? ''}`;
+    $('#stage').textContent = g.lab ? '히든 스킬 실험실 · Esc 나가기' : g.endless ? `무한 모드 · ${clock(g.endless.t)} · ${st.name}${g.boss && !g.boss.dead ? ' · 보스' : ''}`
+      : `제${g.stage}장 ${st.name} · ${g.phase === 'wave1' || g.phase === 'wave2' ? `몰려온다 ${Math.ceil(Math.max(0, g.hordeT))}초` : { mid: '중간 보스', boss: '최종 보스', cleared: '정리', intro: '' }[g.phase] ?? ''}`;
     $('#kills').textContent = g.lab ? '' : `+${g.sword.lv} ${FORMS[g.sword.form].name}${g.infuse ? `(${ELEMS[g.infuse.main].name})` : ''} · 검혼 ${F.souls} · 처치 ${g.kills}`;
     for (let i = 0; i < 5; i++) {
       const el = $('#slot' + i), s = p.skills[i], locked = i >= p.slots;

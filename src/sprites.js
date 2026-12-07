@@ -134,6 +134,9 @@ function build(rows) {
 
 /** 종류 → { idle, a, b } 세 프레임 */
 export const SPRITES = {};
+// 떼거리 졸개: 작은 뿔 달린 도깨비. 무리 지어 몸으로 부딪혀 온다
+const SWARM = ['.m...m.', '.mcccm.', '.crcrc.', '..ccc..', '.dcccd.', '..ddd..'];
+SPRITES.swarm = { idle: build([...SWARM, '..k.k..']), a: build([...SWARM, '.k...k.']), b: build([...SWARM, '..kk...']) };
 for (const [k, body] of Object.entries(BODIES)) SPRITES[k] = Object.fromEntries(Object.entries(LEGS).map(([f, legs]) => [f, build(k === 'dummy' ? [...body, '...dd.....', '...dd.....'] : [...body, ...legs])]));
 for (const [k, body] of Object.entries(BIG_BODIES)) SPRITES[k] = Object.fromEntries(Object.entries(BIG_LEGS).map(([f, legs]) => [f, build([...body, ...legs])]));
 

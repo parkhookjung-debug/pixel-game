@@ -1,10 +1,10 @@
 // main.js — pixelcore 앱 하나, 장면 하나. 입력 → sim → 그리기.
 import { createApp, registerSynthAlias } from '../engine/pixelcore.js';
-import { createSim, W, H } from './sim.js?v=mxdb9ryq';
-import { bakeStage, envFor, ambFor, rampForEnemy, drawPlayer, drawEnemy, drawProjs, drawFx, drawHidden, drawWorldText, drawWorldText2d, disintegrate } from './render.js?v=mxdb9ryq';
-import { startFallback } from './fallback.js?v=mxdb9ryq';
-import { createHud, loadDex } from './hud.js?v=mxdb9ryq';
-import { loadForge, saveForge, checkUnlocks, swordOptions } from './forge.js?v=mxdb9ryq';
+import { createSim, W, H } from './sim.js?v=mxddhcoy';
+import { bakeStage, envFor, ambFor, rampForEnemy, drawPlayer, drawEnemy, drawProjs, drawFx, drawHidden, drawWorldText, drawWorldText2d, disintegrate } from './render.js?v=mxddhcoy';
+import { startFallback } from './fallback.js?v=mxddhcoy';
+import { createHud, loadDex } from './hud.js?v=mxddhcoy';
+import { loadForge, saveForge, checkUnlocks, swordOptions } from './forge.js?v=mxddhcoy';
 
 const KEYS = {
   ArrowLeft: ['left'], KeyA: ['left'], ArrowRight: ['right'], KeyD: ['right'], ArrowUp: ['up'], KeyW: ['up'], ArrowDown: ['down'], KeyS: ['down'],
@@ -43,7 +43,7 @@ const g = createSim({
     if (!g.lab) {
       if (name === 'parry') S.parries++;
       else if (name === 'kill' && !d.type.startsWith('dummy')) S.kills++;
-      else if (name === 'dead') { S.deaths++; S.runs++; }
+      else if (name === 'dead') { S.deaths++; S.runs++; if (g.endless) S.bestEndless = Math.max(S.bestEndless ?? 0, g.endless.t); }
       else if (name === 'victory') { S.clears++; S.runs++; }
       else if (name === 'infuse' && !S.elems.includes(d.main)) S.elems.push(d.main);
       if (['parry', 'kill', 'dead', 'victory', 'infuse', 'hiddenUnlocked'].includes(name)) {
@@ -99,7 +99,7 @@ const scene = {
 };
 const NOINPUT = { skill: [] };
 
-function quit() { g.state = 'idle'; g.enemies = []; g.projs = []; g.fx = []; g.parts = []; g.floats = []; g.hidden = null; g.lab = false; rebake(1); }
+function quit() { g.state = 'idle'; g.endless = null; g.enemies = []; g.projs = []; g.fx = []; g.parts = []; g.floats = []; g.hidden = null; g.lab = false; rebake(1); }
 
 const canvas = document.getElementById('view');
 const OPTS = { input: { actions: ACTIONS, keys: KEYS, padButtons: {} }, audio: { manifest: {}, storageKey: 'oneSword.audio' } };
@@ -118,7 +118,9 @@ try {
 hud = createHud(g, {
   start() { Object.assign(run, { path: forge.path, variant: null, hidden: forge.hidden }); equip(); g.newHidden = []; g.startRun(); rebake(1); },
   lab(ids) { Object.assign(run, { path: forge.path, variant: null, hidden: forge.hidden }); equip(); g.startLab(ids); rebake(1); },
-  quit() { saveForge(forge); quit(); }, sound, forge,
+  quit() { if (g.endless && g.state === 'play') forge.stats.bestEndless = Math.max(forge.stats.bestEndless ?? 0, g.endless.t); saveForge(forge); quit(); },
+  /** 무한 모드: keep = 천하 평정한 그 검·스킬 그대로 이어서 */
+  endless(keep) { if (!keep) { Object.assign(run, { path: forge.path, variant: null, hidden: forge.hidden }); equip(); g.newHidden = []; } g.startEndless(keep); rebake(1); }, sound, forge,
   applySword() { Object.assign(run, { path: forge.path, variant: null, hidden: forge.hidden }); equip(); },
   /** 스킬 조합(skills)으로 고를 수 있는 검들 */
   swordOptions: (skills) => swordOptions(skills, forge.lv, run),

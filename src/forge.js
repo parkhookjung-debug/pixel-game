@@ -5,7 +5,7 @@
 //   시작 무기의 녹슨 단검 → 기사의 장검 → 무협의 청강검(술 장식) → 다크 판타지의 대검(룬) → 용 무기(곡도·비늘) → 마지막 빛의 검(떠 있는 조각)
 // 특정 게임의 무기를 옮긴 것이 아니라, 아래 수치(길이·폭·코등이 모양·장식)로 픽셀을 절차적으로 찍는다.
 
-import { ELEMS } from './data.js?v=mxdb9ryq';
+import { ELEMS } from './data.js?v=mxddhcoy';
 
 const mix = (a, b, t) => { const r = ((a >> 16) & 255) + (((b >> 16) & 255) - ((a >> 16) & 255)) * t, g = ((a >> 8) & 255) + (((b >> 8) & 255) - ((a >> 8) & 255)) * t, c = (a & 255) + ((b & 255) - (a & 255)) * t; return (Math.round(r) << 16) | (Math.round(g) << 8) | Math.round(c); };
 
@@ -119,9 +119,9 @@ export const HIDDEN_SWORDS = [
   { key: 'manggeom', hint: '검에 10가지 속성을 모두 깃들여 보라', prog: (st) => [st.stats.elems.length, 10] },
   { key: 'blood', hint: '10번 쓰러져라 — 패배도 검을 벼린다', prog: (st) => [st.stats.deaths, 10] },
   { key: 'void', hint: '히든 스킬을 30개 발견하라', prog: (st, dex) => [dex, 30] },
-  { key: 'first', hint: '다른 히든 검 5자루를 모두 얻고 적을 누적 3,000명 쓰러뜨려라',
-    prog: (st) => [st.stats.kills, 3000], extra: (st) => `히든 검 ${st.unlocked.filter((k) => k !== 'first').length}/5`,
-    ok: (st) => st.unlocked.filter((k) => k !== 'first').length >= 5 && st.stats.kills >= 3000 },
+  { key: 'first', hint: '다른 히든 검 5자루를 모두 얻고 적을 누적 10,000명 쓰러뜨려라',
+    prog: (st) => [st.stats.kills, 10000], extra: (st) => `히든 검 ${st.unlocked.filter((k) => k !== 'first').length}/5`,
+    ok: (st) => st.unlocked.filter((k) => k !== 'first').length >= 5 && st.stats.kills >= 10000 },
 ].map((h) => ({ ...h, form: FORMS.findIndex((f) => f.hidden === h.key) }));
 export const hiddenSword = (key) => HIDDEN_SWORDS.find((h) => h.key === key) ?? null;
 /** 조건을 채운 히든 검을 연다. 새로 열린 것들의 key를 돌려준다 */

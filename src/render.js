@@ -4,11 +4,11 @@ import {
   bakeScene, Z, rampFrom, buildPalette, registerPalette, hexToLinear,
   shapeRect, shapeBlob, formFlat, formRelief, patternOf, paintSurface, font, scaleFont, FONT_BOLD, FONT_UI,
 } from '../engine/pixelcore.js';
-import { ELEMS, ARCHS } from './data.js?v=mxdb9ryq';
-import { SPRITES, drawSprite, spritePixels } from './sprites.js?v=mxdb9ryq';
-import { drawParts, trail, part, elemBurst } from './pfx.js?v=mxdb9ryq';
-import { W, H, ARENA } from './sim.js?v=mxdb9ryq';
-import { FORMS, DYES, dyeOf } from './forge.js?v=mxdb9ryq';
+import { ELEMS, ARCHS } from './data.js?v=mxddhcoy';
+import { SPRITES, drawSprite, spritePixels } from './sprites.js?v=mxddhcoy';
+import { drawParts, trail, part, elemBurst } from './pfx.js?v=mxddhcoy';
+import { W, H, ARENA } from './sim.js?v=mxddhcoy';
+import { FORMS, DYES, dyeOf } from './forge.js?v=mxddhcoy';
 
 const TAU = Math.PI * 2;
 
@@ -24,6 +24,7 @@ export const RAMP = {
   brute: rampFrom([0x2a1010, 0x7a2e24, 0xd0725a], 4),
   caster: rampFrom([0x1e1236, 0x5a3c8c, 0xb69ae6], 4),
   dummy: rampFrom([0x3a2a16, 0x8a6a3a, 0xd8b884], 4),
+  swarm: rampFrom([0x1a0a1e, 0x5a1e4a, 0xc0508a], 4),
   boss: [
     rampFrom([0x2a1406, 0x8a4a1a, 0xf0a050], 4),
     rampFrom([0x0a2a1a, 0x1e7a4e, 0x7ae0a0], 4),
@@ -52,7 +53,7 @@ const MOODS = [
   { amb: [0.6, 0.55, 0.45], sun: 0.65, sunC: [1.0, 0.92, 0.7], sky: [0.12, 0.1, 0.05] },
   { amb: [0.3, 0.2, 0.28], sun: 0.25, sunC: [0.9, 0.4, 0.5], sky: [0.06, 0.01, 0.03] },
 ];
-const ramps = [RAMP.skin, RAMP.coat, RAMP.band, RAMP.steel, RAMP.hair, RAMP.grunt, RAMP.archer, RAMP.brute, RAMP.caster, RAMP.dummy, ...RAMP.boss, RAMP.white,
+const ramps = [RAMP.skin, RAMP.coat, RAMP.band, RAMP.steel, RAMP.hair, RAMP.grunt, RAMP.archer, RAMP.brute, RAMP.caster, RAMP.dummy, RAMP.swarm, ...RAMP.boss, RAMP.white,
   ...FLOORS.flatMap((f) => [f.ramp, f.edge]), ...ELEMS.map((e) => e.ramp), RAMP.gold, RAMP.leather, [0xffe06a, 0xff5060, 0x9ae6ff, 0xc6f064, 0xc09aff], RAMP.ink];
 const SOUL = 0x7ae8ff;
 const swordColors = [...FORMS.flatMap((t) => [t.game.blade, t.game.edge, t.game.guard, t.game.trail, t.game.glow, t.game.runes]), ...DYES.flatMap((d) => [d.b, d.e, d.trail])].filter(Boolean);
@@ -198,7 +199,7 @@ function palOf(e) {
   if (e._pal) return e._pal;
   const R = e.ramp, evil = e.boss || e.type === 'brute';
   e._pal = { c: R[2], d: R[1], l: R[0], k: RAMP.ink[1], h: e.type === 'caster' ? R[1] : e.boss ? R[0] : R[1], r: e.boss ? RAMP.band[1] : e.type === 'caster' ? R[3] : RAMP.band[2],
-    s: e.type === 'dummy' || e.type === 'dummyArcher' ? R[3] : RAMP.skin[2], e: evil ? 0xff5060 : 0x06060c, m: e.boss ? RAMP.gold[1] : RAMP.steel[2], y: e.boss ? RAMP.gold[1] : RAMP.leather[1], w: RAMP.white[3] };
+    s: e.type === 'dummy' || e.type === 'dummyArcher' ? R[3] : RAMP.skin[2], e: evil ? 0xff5060 : 0x06060c, m: e.boss ? RAMP.gold[1] : e.type === 'swarm' ? R[3] : RAMP.steel[2], y: e.boss ? RAMP.gold[1] : RAMP.leather[1], w: RAMP.white[3] };
   return e._pal;
 }
 /** 적이 쓰러질 때: 스프라이트가 픽셀 단위로 흩어진다 */
@@ -308,6 +309,8 @@ export function drawEnemy(r, g, e) {
   } else if (e.type === 'caster') {
     b.line(hx, hy + 4, hx, hy - 7, 1, RAMP.grunt[1]);
     r.fx.style({ blend: 'add', lit: false, gain: 1.4, z: 0 }); r.fx.glow(hx, hy - 8, 4, R[3], 0.8);
+  } else if (e.type === 'swarm') {
+    // 떼거리 졸개는 맨몸: 눈만 붉게 빛난다
   } else {
     const raise = tele ? -1.4 * (1 - e.tele / e.teleMax) : 0.5, len = (e.boss ? 12 : e.type === 'brute' ? 10 : 8) * (e.boss ? 1.3 : 1);
     const a = e.face + raise * (Math.cos(e.face) >= 0 ? 1 : -1);
