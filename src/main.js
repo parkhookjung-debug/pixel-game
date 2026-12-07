@@ -1,10 +1,10 @@
 // main.js — pixelcore 앱 하나, 장면 하나. 입력 → sim → 그리기.
 import { createApp, registerSynthAlias } from '../engine/pixelcore.js';
-import { createSim, W, H } from './sim.js?v=mxdazold';
-import { bakeStage, envFor, ambFor, rampForEnemy, drawPlayer, drawEnemy, drawProjs, drawFx, drawHidden, drawWorldText, drawWorldText2d, disintegrate } from './render.js?v=mxdazold';
-import { startFallback } from './fallback.js?v=mxdazold';
-import { createHud, loadDex } from './hud.js?v=mxdazold';
-import { loadForge, saveForge, checkUnlocks } from './forge.js?v=mxdazold';
+import { createSim, W, H } from './sim.js?v=mxdb4nbn';
+import { bakeStage, envFor, ambFor, rampForEnemy, drawPlayer, drawEnemy, drawProjs, drawFx, drawHidden, drawWorldText, drawWorldText2d, disintegrate } from './render.js?v=mxdb4nbn';
+import { startFallback } from './fallback.js?v=mxdb4nbn';
+import { createHud, loadDex } from './hud.js?v=mxdb4nbn';
+import { loadForge, saveForge, checkUnlocks } from './forge.js?v=mxdb4nbn';
 
 const KEYS = {
   ArrowLeft: ['left'], KeyA: ['left'], ArrowRight: ['right'], KeyD: ['right'], ArrowUp: ['up'], KeyW: ['up'], ArrowDown: ['down'], KeyS: ['down'],

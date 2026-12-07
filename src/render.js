@@ -4,11 +4,11 @@ import {
   bakeScene, Z, rampFrom, buildPalette, registerPalette, hexToLinear,
   shapeRect, shapeBlob, formFlat, formRelief, patternOf, paintSurface, font, scaleFont, FONT_BOLD, FONT_UI,
 } from '../engine/pixelcore.js';
-import { ELEMS, ARCHS } from './data.js?v=mxdazold';
-import { SPRITES, drawSprite, spritePixels } from './sprites.js?v=mxdazold';
-import { drawParts, trail, part, elemBurst } from './pfx.js?v=mxdazold';
-import { W, H, ARENA } from './sim.js?v=mxdazold';
-import { FORMS, DYES, dyeOf } from './forge.js?v=mxdazold';
+import { ELEMS, ARCHS } from './data.js?v=mxdb4nbn';
+import { SPRITES, drawSprite, spritePixels } from './sprites.js?v=mxdb4nbn';
+import { drawParts, trail, part, elemBurst } from './pfx.js?v=mxdb4nbn';
+import { W, H, ARENA } from './sim.js?v=mxdb4nbn';
+import { FORMS, DYES, dyeOf } from './forge.js?v=mxdb4nbn';
 
 const TAU = Math.PI * 2;
 
@@ -134,15 +134,22 @@ function sword(r, g, hx, hy, a, len, glow, behind = false) {
   b.style({ ...ST_FLAT, z: Z.ACTOR - 0.03 + dz });
   b.line(hx, hy, hx - ca * 3, hy - sa * 3, 1, RAMP.leather[1]);
   // 검신 + 날 하이라이트
+  // 검신: 칼끝으로 갈수록 가늘어진다 (밑동 굵게 → 중간 → 1px 칼끝), 날 쪽 한 줄은 밝게
   b.style(glow && !behind ? ST_GLINT : { ...ST_FLAT, z: Z.ACTOR - 0.02 + dz });
-  b.line(hx + ca * 2, hy + sa * 2, tx, ty, T.w, glow && L.el == null ? L.edge : L.blade);
-  if (T.w >= 3 || L.el != null) b.line(hx + ca * 3 + nx * (T.w >= 3 ? 1 : 0.5), hy + sa * 3 + ny * (T.w >= 3 ? 1 : 0.5), tx - ca * 2 + nx, ty - sa * 2 + ny, 1, L.edge);
+  const bc = glow && L.el == null ? L.edge : L.blade, mx = hx + ca * len * 0.68, my = hy + sa * len * 0.68, m2x = hx + ca * len * 0.88, m2y = hy + sa * len * 0.88;
+  b.line(hx + ca * 2, hy + sa * 2, mx, my, T.w, bc);
+  b.line(mx, my, m2x, m2y, Math.max(1, T.w - 1), bc);
+  b.line(m2x, m2y, tx, ty, 1, L.edge);
+  if (T.w >= 2) b.line(hx + ca * 3 - nx * (T.w >= 3 ? 1 : 0.5), hy + sa * 3 - ny * (T.w >= 3 ? 1 : 0.5), mx - nx * 0.5, my - ny * 0.5, 1, L.edge);
+  // 칼날을 따라 흐르는 반짝임
+  if (!behind) { const q = ((g.t * 0.7) % 1.6) * len; if (q < len) { r.fx.style({ blend: 'add', lit: false, gain: 1.3, z: 0 }); r.fx.pixel(Math.round(hx + ca * q), Math.round(hy + sa * q), 0xffffff, 0.7); } }
   // 룬·균열 (흑요 대검, 악검)
   if (T.runes && !behind) { r.fx.style({ blend: 'add', lit: false, gain: 1.4, z: 0 }); for (let i = 4; i < len - 2; i += 3) r.fx.pixel(Math.round(hx + ca * i), Math.round(hy + sa * i), T.runes, 0.6 + 0.4 * Math.sin(g.t * 6 + i)); }
   // 코등이
   b.style({ ...ST_FLAT, z: Z.ACTOR - 0.03 + dz });
   const gw = T.gw * 0.7;
   b.line(hx + ca * 1.5 - nx * gw, hy + sa * 1.5 - ny * gw, hx + ca * 1.5 + nx * gw, hy + sa * 1.5 + ny * gw, sw.tier >= 3 ? 2 : 1, T.guard);
+  b.line(hx - ca * 3.5, hy - sa * 3.5, hx - ca * 4.5, hy - sa * 4.5, 2, T.guard); // 폼멜
   const at = (q) => [hx + ca * q, hy + sa * q + 6];
   // 빛나는 검 (청강검부터, 또는 속성이 깃들면)
   if (L.glow) {

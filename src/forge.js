@@ -5,7 +5,7 @@
 //   시작 무기의 녹슨 단검 → 기사의 장검 → 무협의 청강검(술 장식) → 다크 판타지의 대검(룬) → 용 무기(곡도·비늘) → 마지막 빛의 검(떠 있는 조각)
 // 특정 게임의 무기를 옮긴 것이 아니라, 아래 수치(길이·폭·코등이 모양·장식)로 픽셀을 절차적으로 찍는다.
 
-import { ELEMS } from './data.js?v=mxdazold';
+import { ELEMS } from './data.js?v=mxdb4nbn';
 
 export const MAX_LV = 15;
 const STORE = 'oneSword.forge.v1';
@@ -34,7 +34,7 @@ export const FORMS = [
     pal: { b: 0x2aa888, e: 0xb8ffe8, d: 0x0e5a48, f: 0x46c8a4, s: 0x147a62, g: 0xe0b040, G: 0x9a6a1a, j: 0xff4a6a, h: 0x3a2018, H: 0x6a3a24, p: 0xe0b040, o: 0x02100c, w: 0xffffff },
     game: { len: 15, w: 3, blade: 0x3ac8a0, edge: 0xc8fff0, guard: 0xe0b040, gw: 4, glow: 0x40ffc0, trail: 0x60ffd0 } },
   { stage: 5, lv: 15, path: 'light', name: '천검', en: 'Heavenblade', perk: '모든 평타가 검기를 날리고, 히든 게이지 +50%',
-    L: 30, hw: 2, tip: 'point', guard: 'halo', gh: 6, grip: 6, pommel: 2, segments: true, fuller: true, gem: true, glint: true,
+    L: 30, hw: 2, tip: 'point', guard: 'halo', gh: 6, grip: 6, pommel: 2, float: true, fuller: true, gem: true, glint: true,
     pal: { b: 0xffe9a8, e: 0xffffff, d: 0xd8a040, f: 0xfff6d8, g: 0xffd060, G: 0xc08a20, j: 0x6ae8ff, h: 0xe8e0d0, H: 0xffd060, p: 0xffd060, o: 0x2a1a04, w: 0xffffff },
     game: { len: 16, w: 3, blade: 0xfff0c0, edge: 0xffffff, guard: 0xffd060, gw: 5, glow: 0xffe890, trail: 0xffe890 } },
   // ---- 마도: 어둠의 길
@@ -60,7 +60,7 @@ export const FORMS = [
     pal: { b: 0x9ac8f0, e: 0xffffff, d: 0x3a6a9a, f: 0xd8f0ff, g: 0xc8d8f0, G: 0x6a8ab0, j: 0xffe06a, h: 0x2a3a5a, H: 0x6a8ab0, p: 0xc8d8f0, o: 0x060a14, w: 0xffffff },
     game: { len: 16, w: 2, blade: 0xb0d8ff, edge: 0xffffff, guard: 0xc8d8f0, gw: 4, glow: 0x9ae6ff, trail: 0x9ae6ff } },
   { hidden: 'manggeom', name: '만검귀종', en: 'All Blades Return', perk: '장착한 모든 스킬의 속성이 한꺼번에 깃들고, 평타 속성 효과가 더 자주 터진다',
-    L: 30, hw: 2, tip: 'point', guard: 'halo', gh: 5, grip: 6, pommel: 2, rainbow: true, segments: true, gem: true,
+    L: 30, hw: 2, tip: 'point', guard: 'halo', gh: 5, grip: 6, pommel: 2, rainbow: true, float: true, gem: true,
     pal: { b: 0xffffff, e: 0xffffff, d: 0x6a6a7a, f: 0xffffff, g: 0xe8e8f4, G: 0x9a9ab0, j: 0xffffff, h: 0x2a2a3a, H: 0x8a8aa0, p: 0xe8e8f4, o: 0x0a0a12, w: 0xffffff,
       ...Object.fromEntries(ELEMS.map((E, i) => [String(i), E.ramp[2]])) },
     game: { len: 16, w: 3, blade: 0xffffff, edge: 0xffffff, guard: 0xe8e8f4, gw: 5, glow: 0xffffff, trail: 0xffffff, rainbow: true } },
@@ -69,7 +69,7 @@ export const FORMS = [
     pal: { b: 0x5a0a16, e: 0xe62a44, d: 0x1a0206, f: 0x5a0a16, r: 0xff4a5a, g: 0x1a0a0e, G: 0x0a0406, j: 0xffe06a, h: 0x2a0a0e, H: 0x8a1024, p: 0x1a0a0e, o: 0x2a0008, w: 0xff8a98 },
     game: { len: 16, w: 3, blade: 0x6a0c1c, edge: 0xff4a5a, guard: 0x2a0a10, gw: 5, glow: 0xe62a44, trail: 0xff3048, runes: 0xff4a5a } },
   { hidden: 'void', name: '시공검', en: 'Riftblade', perk: '히든 스킬 위력 1.5배, 히든 게이지 1.5배',
-    L: 28, hw: 2, tip: 'point', guard: 'wing', gh: 5, grip: 6, pommel: 2, cracks: true, segments: true, gem: true,
+    L: 28, hw: 2, tip: 'point', guard: 'wing', gh: 5, grip: 6, pommel: 2, cracks: true, float: true, gem: true,
     pal: { b: 0x14164a, e: 0xa6b2ff, d: 0x06061a, f: 0x14164a, r: 0x5a6aec, g: 0x2a3088, G: 0x0e1036, j: 0xeef0ff, h: 0x0e1036, H: 0x2a3088, p: 0x2a3088, o: 0x02020a, w: 0xeef0ff },
     game: { len: 15, w: 3, blade: 0x1a1e5a, edge: 0xa6b2ff, guard: 0x2a3088, gw: 4, glow: 0x5a6aec, trail: 0xa6b2ff, runes: 0x5a6aec } },
   { hidden: 'first', name: '천하제일검', en: 'First Under Heaven', perk: '천도와 마도의 능력을 모두 갖고 치명타 30%, 평타 피해 +20%',
@@ -168,98 +168,149 @@ export function enhance(st, rnd = Math.random) {
 }
 
 // ---- 픽셀 검 만들기 --------------------------------------------------------------------------------------------
-// 글자 격자 하나 = 픽셀 하나. 칼끝이 오른쪽. 글자는 팔레트(pal) 키.
+// 2배 해상도(Q=2)로 찍는다: 검신은 폭이 칼끝으로 갈수록 곡선으로 좁아지고(distal taper), 단면 명암 6단,
+// 홈(fuller)은 파인 듯 위가 밝고 안이 어둡고, 비스듬한 반사광 두 줄, 금속 부품은 위 모서리 밝게·아래 어둡게,
+// 손잡이는 사선으로 감고, 외곽선은 옆 색을 어둡게 한 색(sel-out)이라 덩어리가 부드럽다.
+const Q = 2;
+const mix = (a, b, t) => { const r = ((a >> 16) & 255) + (((b >> 16) & 255) - ((a >> 16) & 255)) * t, g = ((a >> 8) & 255) + (((b >> 8) & 255) - ((a >> 8) & 255)) * t, c = (a & 255) + ((b & 255) - (a & 255)) * t; return (Math.round(r) << 16) | (Math.round(g) << 8) | Math.round(c); };
+const hash = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };
 const cache = new Map();
-export function swordPixels(form) {
-  if (cache.has(form)) return cache.get(form);
-  const T = FORMS[form];
-  const curveMax = Math.abs(T.curve ?? 0);
-  const pad = 2, gt = 3;
-  const Wd = pad + 3 + T.grip + gt + T.L + pad + 2;
-  const top = Math.max(T.gh, T.hw + curveMax) + pad;
-  const Ht = top + Math.max(T.gh, T.hw) + pad + (T.tassel ? 6 : 0) + 1;
+/** 검 한 자루의 픽셀: { w, h, px: Int32Array(색, 빈칸 -1) } */
+export function swordPixels(form, dye = 'base') {
+  const key = form + ':' + dye;
+  if (cache.has(key)) return cache.get(key);
+  const T = FORMS[form], D = dyeOf(dye);
+  const P = D.key === 'base' ? T.pal : { ...T.pal, b: D.b, e: D.e, d: D.d, f: T.pal.f === T.pal.b ? D.b : D.f, s: D.d, R: D.d };
+  const hw = T.hw * Q * 0.85 + 0.6, L = Math.round(T.L * Q * 1.3), gh = T.gh * Q, curve = (T.curve ?? 0) * Q;
+  const pad = 3, gripL = T.grip * Q, pr = T.pommel * Q * 0.7 + 1.2;
+  const Wd = Math.ceil(pad + pr * 2 + gripL + 6 + (T.float ? 3 : 0) + L + pad + 2);
+  const top = Math.ceil(Math.max(gh + 3, hw + Math.abs(curve) + 3)) + pad;
+  const Ht = top + Math.ceil(Math.max(gh + 3, hw + 2)) + pad + (T.tassel ? 7 * Q : 0);
   const cy = top;
-  const grid = Array.from({ length: Ht }, () => Array(Wd).fill('.'));
-  const set = (x, y, c) => { if (x >= 0 && y >= 0 && x < Wd && y < Ht) grid[y][x] = c; };
-  // 손잡이 끝 → 손잡이 → 코등이 → 검신
-  const px = pad + 1, hx0 = px + 2, gx = hx0 + T.grip, bx = gx + gt;
-  for (let dy = -T.pommel; dy <= T.pommel; dy++) for (let dx = 0; dx < 2; dx++) if (!(T.pommel > 1 && Math.abs(dy) === T.pommel && dx === 0)) set(px + dx - (Math.abs(dy) < T.pommel ? 0 : 0), cy + dy, dy > 0 ? 'G' : 'p');
-  if (T.guard === 'spiky') set(px - 1, cy, 'p');
-  for (let x = hx0; x < gx; x++) { set(x, cy - 1, (x - hx0) % 2 ? 'H' : 'h'); set(x, cy, 'h'); set(x, cy + 1, (x - hx0) % 2 ? 'h' : 'H'); }
+  const px = new Int32Array(Wd * Ht).fill(-1), kind = new Uint8Array(Wd * Ht); // 1 검신 2 금속 3 손잡이 4 장식
+  const set = (x, y, c, k = 2) => { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < Wd && y < Ht) { px[y * Wd + x] = c; kind[y * Wd + x] = k; } };
+  const get = (x, y) => (x >= 0 && y >= 0 && x < Wd && y < Ht ? px[y * Wd + x] : -1);
+  const pcx = pad + pr, hx0 = Math.round(pcx + pr - 1), gx = hx0 + gripL, bx = gx + 4 + (T.float ? 3 : 0); // float: 검신이 코등이에서 떨어져 떠 있다
+
+  // 손잡이: 사선 감기
+  const gh2 = T.hw > 1 ? 2 : 1;
+  for (let x = hx0; x < gx; x++) for (let dy = -gh2; dy <= gh2; dy++) {
+    const wrap = ((x + dy * 1) % 4 + 4) % 4 < 2;
+    let c = wrap ? P.H : P.h;
+    if (dy === -gh2) c = mix(c, 0xffffff, 0.25); else if (dy === gh2) c = mix(c, 0x000000, 0.35);
+    set(x, cy + dy, c, 3);
+  }
+  // 손잡이 끝(폼멜): 둥근 구슬
+  for (let y = -Math.ceil(pr); y <= Math.ceil(pr); y++) for (let x = -Math.ceil(pr); x <= Math.ceil(pr); x++) {
+    if (x * x + y * y > pr * pr) continue;
+    set(pcx + x, cy + y, y < 0 ? P.p : (P.G ?? P.p), 2);
+  }
+  if (T.guard === 'spiky' || T.guard === 'horn') for (let k = 1; k <= Q + 1; k++) set(pcx - pr - k + 1, cy, P.p, 2); // 뾰족한 끝
   // 코등이
-  const gcol = (dy) => (dy > 0 ? 'G' : 'g');
+  const G = (x, y) => set(x, y, y < cy ? P.g : y > cy ? (P.G ?? P.g) : P.g, 2);
   if (T.guard === 'cross' || T.guard === 'spiky') {
-    for (let dy = -T.gh; dy <= T.gh; dy++) for (let dx = 0; dx < 2; dx++) set(gx + dx, cy + dy, gcol(dy));
-    if (T.caps) for (const s of [-1, 1]) { set(gx - 1, cy + s * T.gh, gcol(s)); set(gx + 2, cy + s * T.gh, gcol(s)); }
-    if (T.guard === 'spiky') for (const s of [-1, 1]) { set(gx + 2, cy + s * T.gh, gcol(s)); set(gx + 3, cy + s * (T.gh - 1), gcol(s)); set(gx - 1, cy + s * (T.gh - 1), gcol(s)); set(gx + 2, cy, 'r'); }
+    for (let dy = -gh; dy <= gh; dy++) { const end = Math.abs(dy) >= gh - 1; for (let dx = end ? 1 : 0; dx < (end ? 3 : 4); dx++) G(gx + dx, cy + dy); }
+    if (T.caps) for (const sg of [-1, 1]) for (let a = 0; a < 8; a++) { const r = 1.6; G(gx + 1.5 + Math.cos(a) * r, cy + sg * (gh + 1) + Math.sin(a) * r); }
+    if (T.guard === 'spiky') for (const sg of [-1, 1]) for (let k = 0; k < 2 * Q + 1; k++) { G(gx + 3 + k, cy + sg * (gh - k * 0.7)); G(gx - k * 0.6, cy + sg * (gh - 1 - k * 0.8)); }
   } else if (T.guard === 'disk') {
-    for (let dy = -T.gh; dy <= T.gh; dy++) for (let dx = -1; dx < 3; dx++) { if (Math.abs(dy) === T.gh && (dx === -1 || dx === 2)) continue; set(gx + dx, cy + dy, gcol(dy)); }
-  } else if (T.guard === 'wing' || T.guard === 'halo' || T.guard === 'horn') {
+    const rx = 2.6, ry = gh + 1;
+    for (let dy = -ry; dy <= ry; dy++) for (let dx = -3; dx <= 3; dx++) if ((dx * dx) / (rx * rx) + (dy * dy) / (ry * ry) <= 1) G(gx + 1.5 + dx, cy + dy);
+  } else {
     // wing·halo: 끝이 칼끝 쪽으로 휜 날개, horn: 손잡이 쪽으로 휜 뿔
-    const sweep = T.guard === 'halo' ? 0.9 : T.guard === 'horn' ? -0.8 : 0.6, thick = T.guard === 'halo' ? 3 : 2;
-    for (let dy = -T.gh; dy <= T.gh; dy++) {
-      const k = Math.abs(dy), x0 = gx + Math.round(k * sweep) - (k ? 1 : 0);
-      for (let dx = 0; dx < (k < 2 ? 3 : thick); dx++) set(x0 + dx, cy + dy, gcol(dy));
-      if (T.guard === 'halo' && k >= 2 && k % 2 === 0) set(x0 - 1, cy + dy, 'g'); // 깃털 끝
+    const sweep = T.guard === 'halo' ? 0.85 : T.guard === 'horn' ? -0.75 : 0.55, thick = T.guard === 'halo' ? 4 : 3;
+    for (let dy = -gh; dy <= gh; dy++) {
+      const k = Math.abs(dy), bend = sweep * k * k / gh, th = k < 3 ? 4 : Math.max(2, thick - (k > gh - 2 ? 1 : 0));
+      for (let dx = 0; dx < th; dx++) G(gx + bend + dx - (sweep < 0 ? 0 : 0), cy + dy);
+      if (T.guard === 'halo' && k > 3 && k % 3 === 0) for (let f = 1; f <= 2; f++) G(gx + bend - f, cy + dy + Math.sign(dy) * f * 0.5); // 깃털
     }
   }
-  if (T.gem) { set(gx + 1, cy, 'j'); }
   // 검신
-  const taper = T.tip === 'clip' ? T.hw + 2 : T.hw + 3;
-  for (let i = 0; i < T.L; i++) {
-    const t = i / (T.L - 1), x = bx + i;
-    if (T.segments && t > 0.12 && t < 0.92 && i % 7 === 6) continue; // 떠 있는 조각 사이 틈
-    const off = Math.round((T.curve ?? 0) * t * t), left = T.L - 1 - i;
-    let up = T.hw, dn = T.hw;
-    if (left < taper) {
-      const k = left / taper; // 1 → 0
-      if (T.tip === 'clip') { up = Math.round(T.hw * k * 2 - T.hw); dn = T.hw; if (left === 0) dn = Math.max(0, T.hw - 1); }
-      else { up = dn = Math.floor(T.hw * k + 0.35); }
+  const tl = (T.hw * Q + 2) * (T.tip === 'clip' ? 1.8 : 3.4);
+  const R = T.rainbow ? null : [mix(P.d, 0x000000, 0.25), P.d, mix(P.d, P.b, 0.5), P.b, mix(P.b, P.e, 0.55), P.e];
+  const cols = [];
+  for (let i = 0; i < L; i++) {
+    const t = i / (L - 1), x = bx + i, left = L - 1 - i;
+    if (T.segments && t > 0.1 && t < 0.92 && i % (7 * Q) >= 7 * Q - 2) continue; // 떠 있는 조각 사이 틈
+    const c0 = cy + curve * t * t;
+    let w = hw * (1 - 0.14 * t);
+    if (T.segments && t > 0.1 && t < 0.92) { const sp = i % (7 * Q), d2 = Math.min(sp + 1, 7 * Q - 2 - sp); if (d2 < 3) w *= 0.55 + d2 * 0.15; } // 조각 끝은 뾰족하게
+    let topY = c0 - w, botY = c0 + w;
+    if (left < tl) {
+      const k = left / tl;
+      if (T.tip === 'clip') { topY = c0 - w + 2 * w * (1 - k); botY = c0 + w * Math.min(1, 0.35 + k * 1.2); }
+      else { const s2 = Math.pow(k, 0.8); topY = c0 - w * s2; botY = c0 + w * s2; }
     }
-    for (let dy = -up; dy <= dn; dy++) {
-      let c = 'b';
-      if (dy === -up && up >= 0 && (up > 0 || dn > 0)) c = 'e';
-      else if (dy === dn && dn > 0) c = 'd';
-      else if (dy === 0 && T.fuller && t < 0.75) c = 'f';
-      if (dy === 0 && T.runes && t > 0.08 && t < 0.82 && i % 4 === 1) c = 'r';
-      if (T.scales && dy !== -up && dy !== dn && (i + (dy + 9) * 2) % 3 === 0) c = 's';
-      if (T.rust && c !== 'e' && ((i * 37 + dy * 11) % 9 === 0)) c = 'R';
-      if (T.rainbow && (c === 'b' || c === 'f')) c = String(Math.min(9, Math.floor(t * 10)));
-      if (T.cracks && t > 0.06 && t < 0.86 && dy === Math.round(Math.sin(i * 0.9) * (T.hw - 1))) c = 'r';
-      set(x, cy + off + dy, c);
+    cols.push(i);
+    for (let y = Math.floor(topY); y <= Math.ceil(botY); y++) {
+      const yc = y + 0.5; if (yc < topY - 0.15 || yc > botY + 0.15) continue;
+      const v = (yc - c0) / w; // -1 위(날) … +1 아래(등)
+      let c;
+      if (T.rainbow) { const f = Math.min(8.999, t * 9), i0 = Math.floor(f), E = ELEMS[i0].ramp, F = ELEMS[i0 + 1].ramp, k2 = Math.round((f - i0) * 3) / 3, ri = v < -0.6 ? 4 : v < -0.1 ? 3 : v < 0.5 ? 2 : 1; c = mix(E[ri], F[ri], k2); }
+      else c = R[v < -0.72 ? 5 : v < -0.3 ? 4 : v < 0.2 ? 3 : v < 0.65 ? 2 : 1];
+      if (y === Math.ceil(botY) || yc > botY - 0.6) c = T.rainbow ? c : R[0];
+      // 홈: 파인 듯 — 위 테두리 밝고 안은 어둡다
+      if (T.fuller && !T.rainbow && t > 0.04 && t < 0.72 && left > tl) { if (Math.abs(v) < 0.2) c = mix(P.f, R[1], 0.35); else if (v >= -0.42 && v < -0.2) c = mix(R[4], 0xffffff, 0.2); }
+      // 리카소(코등이 바로 앞의 날 없는 부분)
+      if (i < 2 * Q) c = mix(c, R ? R[1] : c, 0.45);
+      // 무늬
+      if (T.runes && t > 0.08 && t < 0.82 && Math.abs(v) < 0.34 && i % (4 * Q) < Q) c = (i + y) % 2 ? P.r : mix(P.r, 0xffffff, 0.35);
+      if (T.cracks && t > 0.05 && t < 0.88 && Math.abs(yc - (c0 + Math.sin(i * 0.45) * w * 0.45)) < 0.7) c = P.r;
+      if (T.scales && v > -0.6 && v < 0.6 && (((i + y) % 5 === 0) || ((i - y) % 5 === 0))) c = P.s;
+      if (T.rust && v > -0.7 && hash(i >> 1, y >> 1) < 0.16) c = mix(P.R, c, hash(i, y) * 0.5);
+      set(x, y, c, 1);
     }
-    // 톱날: 등(위)에, serrate 2면 배(아래)에도
-    if (T.serrate && t > 0.1 && t < 0.88 && i % 3 === 0) { set(x, cy + off - up - 1, 'e'); if (T.serrate > 1) set(x + 1, cy + off + dn + 1, 'd'); }
-    if (T.glint && left === taper + 2) set(x, cy + off - up, 'w');
+    // 톱날
+    if (T.serrate && t > 0.1 && t < 0.86 && left > tl) {
+      const ph = i % (3 * Q);
+      if (ph < 2) set(x, Math.floor(topY) - 1 - (ph === 0 ? 1 : 0), ph === 0 ? P.e : mix(P.e, P.b, 0.4), 1);
+      if (T.serrate > 1 && ph >= 3 && ph < 5) set(x, Math.ceil(botY) + 1 + (ph === 3 ? 1 : 0), P.d, 1);
+    }
   }
-  // 술 장식(청강검)
+  // 반사광: 비스듬한 두 줄 (검신 위에만)
+  if (!T.rainbow) for (const [g0, a, wd] of [[0.16, 0.3, 3], [0.22, 0.45, 1], [0.52, 0.22, 1]]) {
+    const gx0 = bx + L * g0;
+    for (let y = 0; y < Ht; y++) for (let k = 0; k < wd; k++) { const x = Math.round(gx0 + (y - cy) * 0.7 + k); if (kind[y * Wd + x] === 1) px[y * Wd + x] = mix(px[y * Wd + x], 0xffffff, a); }
+  }
+  if (T.glint) { const gx1 = bx + L - tl - 3, gy = Math.round(cy + curve * ((gx1 - bx) / L) ** 2 - hw * 0.8); set(gx1, gy, 0xffffff, 1); set(gx1 - 1, gy, mix(P.e, 0xffffff, 0.5), 1); set(gx1, gy - 1, mix(P.e, 0xffffff, 0.5), 1); }
+  // 보석: 다이아몬드
+  if (T.gem) { const jx = gx + 1.5, j = P.j; for (const [dx, dy, t2] of [[0, -1, 0.5], [-1, 0, 0.3], [0, 0, 0], [1, 0, -0.3], [0, 1, -0.5]]) set(jx + dx, cy + dy, t2 > 0 ? mix(j, 0xffffff, t2) : mix(j, 0x000000, -t2), 4); set(jx - 1, cy - 1, 0xffffff, 4); }
+  // 술 장식
   if (T.tassel) {
-    for (let k = 2; k <= 4; k++) set(px, cy + T.pommel + k - 1, 't');
-    for (const dx of [-1, 0, 1]) for (let k = 5; k <= 6; k++) set(px + dx, cy + T.pommel + k - 1, (dx + k) % 2 ? 'T' : 't');
+    const tx = Math.round(pcx), ty = Math.round(cy + pr);
+    for (let k = 1; k <= 3 * Q; k++) set(tx + (k > 3 ? 1 : 0), ty + k, P.t, 4);
+    for (let k = 0; k < 3 * Q; k++) for (let dx = -2; dx <= 2; dx++) if (Math.abs(dx) <= 1 + k / 3) set(tx + 1 + dx, ty + 3 * Q + 1 + k, (dx + k) % 3 === 0 ? P.T : P.t, 4);
   }
-  // 외곽선
-  const out = grid.map((row) => row.slice());
+  // 금속 부품 모서리: 위가 비면 밝게, 아래가 비면 어둡게
+  const src = px.slice();
   for (let y = 0; y < Ht; y++) for (let x = 0; x < Wd; x++) {
-    if (grid[y][x] !== '.') continue;
-    if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => grid[y + b]?.[x + a] && grid[y + b][x + a] !== '.')) out[y][x] = 'o';
+    const i = y * Wd + x; if (src[i] < 0 || kind[i] !== 2) continue;
+    if (y === 0 || src[i - Wd] < 0) px[i] = mix(src[i], 0xffffff, 0.4);
+    else if (y === Ht - 1 || src[i + Wd] < 0) px[i] = mix(src[i], 0x000000, 0.35);
+    else if (x === 0 || src[i - 1] < 0) px[i] = mix(src[i], 0xffffff, 0.15);
   }
-  const res = { w: Wd, h: Ht, rows: out.map((r) => r.join('')), pal: T.pal, tip: [bx + T.L, cy] };
-  cache.set(form, res);
+  // 외곽선: 옆 색을 어둡게 (sel-out)
+  const filled = px.slice();
+  for (let y = 0; y < Ht; y++) for (let x = 0; x < Wd; x++) {
+    if (filled[y * Wd + x] >= 0) continue;
+    let n = -1;
+    for (const [a, b] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) { const c = get(x + a, y + b) >= 0 ? filled[(y + b) * Wd + x + a] : -1; if (c >= 0) { n = c; break; } }
+    if (n >= 0) px[y * Wd + x] = mix(P.o, n, 0.28);
+  }
+  const res = { w: Wd, h: Ht, px };
+  cache.set(key, res);
   return res;
 }
 
-/** DOM 미리보기: 캔버스에 큰 픽셀로 */
+/** DOM 미리보기: 캔버스에. scale은 예전(1배 해상도) 기준 배율 — 픽셀 하나는 scale/2 */
 export function paintSword(canvas, form, scale = 6, dye = 'base') {
-  const S = swordPixels(form), D = dyeOf(dye);
-  const pal = D.key === 'base' ? S.pal : { ...S.pal, b: D.b, e: D.e, d: D.d, f: FORMS[form].fuller || FORMS[form].cracks || FORMS[form].runes ? S.pal.f === S.pal.b ? D.b : D.f : D.b, s: D.d, R: D.d };
-  canvas.width = S.w * scale; canvas.height = S.h * scale;
+  const S = swordPixels(form, dye), k = Math.max(1, Math.round(scale / Q));
+  canvas.width = S.w * k; canvas.height = S.h * k;
   canvas.style.width = canvas.width + 'px'; canvas.style.height = canvas.height + 'px';
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   for (let y = 0; y < S.h; y++) for (let x = 0; x < S.w; x++) {
-    const ch = S.rows[y][x]; if (ch === '.') continue;
-    const c = pal[ch] ?? pal.b;
-    ctx.fillStyle = '#' + c.toString(16).padStart(6, '0'); ctx.fillRect(x * scale, y * scale, scale, scale);
+    const c = S.px[y * S.w + x]; if (c < 0) continue;
+    ctx.fillStyle = '#' + c.toString(16).padStart(6, '0'); ctx.fillRect(x * k, y * k, k, k);
   }
   return S;
 }
