@@ -4,8 +4,8 @@ import {
   bakeScene, Z, rampFrom, buildPalette, registerPalette, hexToLinear,
   shapeRect, shapeBlob, formFlat, formRelief, patternOf, paintSurface, font, scaleFont, FONT_BOLD, FONT_UI,
 } from '../engine/pixelcore.js';
-import { ELEMS, ARCHS } from './data.js';
-import { W, H, ARENA } from './sim.js';
+import { ELEMS, ARCHS } from './data.js?v=mxd76gqt';
+import { W, H, ARENA } from './sim.js?v=mxd76gqt';
 
 const TAU = Math.PI * 2;
 

@@ -44,6 +44,9 @@ node tools/test-data.mjs   # 스킬 100개, 히든 스킬 생성기 점검
 node tools/test-sim.mjs    # 봇이 1장부터 5장 최종보스까지 진행되는지 점검
 ```
 
+배포: `node tools/bump.mjs`(캐시 무효화) → 커밋 → `git push origin main && git push origin main:gh-pages`.
+WebGL2가 안 되는 기기에서는 자동으로 Canvas 2D 간이 렌더러로 실행된다 (`?lite=1`로 강제).
+
 ## 파일
 
 | 파일 | 내용 |

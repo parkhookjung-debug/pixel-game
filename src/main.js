@@ -1,9 +1,9 @@
 // main.js — pixelcore 앱 하나, 장면 하나. 입력 → sim → 그리기.
 import { createApp, registerSynthAlias } from '../engine/pixelcore.js';
-import { createSim, W, H } from './sim.js';
-import { bakeStage, envFor, ambFor, rampForEnemy, drawPlayer, drawEnemy, drawProjs, drawFx, drawHidden, drawWorldText, drawWorldText2d } from './render.js';
-import { startFallback } from './fallback.js';
-import { createHud } from './hud.js';
+import { createSim, W, H } from './sim.js?v=mxd76gqt';
+import { bakeStage, envFor, ambFor, rampForEnemy, drawPlayer, drawEnemy, drawProjs, drawFx, drawHidden, drawWorldText, drawWorldText2d } from './render.js?v=mxd76gqt';
+import { startFallback } from './fallback.js?v=mxd76gqt';
+import { createHud } from './hud.js?v=mxd76gqt';
 
 const KEYS = {
   ArrowLeft: ['left'], KeyA: ['left'], ArrowRight: ['right'], KeyD: ['right'], ArrowUp: ['up'], KeyW: ['up'], ArrowDown: ['down'], KeyS: ['down'],
