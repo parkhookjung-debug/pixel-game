@@ -1,7 +1,8 @@
 // hud.js — 한국어가 필요한 화면(HUD, 메뉴, 스킬 카드, 히든 스킬 이름)은 DOM으로 그린다.
 // pixelcore의 비트맵 폰트는 ASCII만 있어서, 게임 화면 위 숫자·영문 알림만 캔버스에 그린다.
-import { SKILLS, ELEMS, ARCHS, genHidden, C100_5 } from './data.js?v=mxd7ie8j';
-import { STAGES } from './sim.js?v=mxd7ie8j';
+import { SKILLS, ELEMS, ARCHS, genHidden, C100_5 } from './data.js?v=mxd8ogbf';
+import { STAGES } from './sim.js?v=mxd8ogbf';
+import { TIERS, MAX_LV, tierOf, costOf, rateOf, bonusOf, swordStats, enhance, saveForge, paintSword } from './forge.js?v=mxd8ogbf';
 
 const $ = (sel) => document.querySelector(sel);
 const hex = (c) => '#' + c.toString(16).padStart(6, '0');
@@ -28,17 +29,60 @@ export function createHud(g, actions) {
   function show(html, cls = '') { menu.className = 'on ' + cls; menu.innerHTML = html; }
   function hide() { menu.className = ''; menu.innerHTML = ''; }
 
+  const F = actions.forge; // 대장간 진행 상태 (main이 불러 둠)
+  const swordName = (lv) => `+${lv} ${TIERS[tierOf(lv)].name}`;
   function title() {
     mode = 'title'; const dex = Object.keys(loadDex()).length;
     show(`<div class="panel title">
       <h1>검 한 자루</h1><p class="sub">ONE SWORD · 검 한 자루로 세상을 평정하라</p>
-      <div class="btns"><button id="bStart" class="big">출정</button><button id="bLab">히든 스킬 실험실</button><button id="bHelp">조작법</button></div>
+      <div class="btns"><button id="bStart" class="big">출정</button><button id="bForge">대장간</button><button id="bLab">히든 스킬 실험실</button><button id="bHelp">조작법</button></div>
+      <p class="swordline">${esc(swordName(F.lv))} · 검혼 ${F.souls.toLocaleString('ko-KR')}</p>
       <p class="dim">발견한 히든 스킬 ${dex.toLocaleString('ko-KR')} / ${C100_5.toLocaleString('ko-KR')}</p>
       ${document.body.classList.contains('lite') ? '<p class="dim small">이 기기에서는 WebGL2 엔진을 쓸 수 없어 간이 렌더러(Canvas 2D)로 실행 중</p>' : ''}
       <p class="dim small">렌더링: <a href="https://github.com/xikhar/pixelcore" target="_blank" rel="noopener">pixelcore</a> (WebGL2, MIT)</p></div>`, 'dark');
     $('#bStart').onclick = () => { hide(); mode = 'play'; actions.start(); };
     $('#bLab').onclick = () => lab();
     $('#bHelp').onclick = () => help(title);
+    $('#bForge').onclick = () => forge(title);
+  }
+
+  // ---- 대장간: 검혼으로 검 강화 ----------------------------------------------------------------------------------
+  function forge(back, msg = '') {
+    const prevMode = mode; mode = 'forge';
+    const lv = F.lv, t = tierOf(lv), T = TIERS[t], st = swordStats(lv), max = lv >= MAX_LV;
+    const cost = costOf(lv), rate = bonusOf(F), base = rateOf(lv), next = TIERS[t + 1];
+    const c = (n) => '#' + n.toString(16).padStart(6, '0');
+    show(`<div class="panel forge" style="--sw:${c(T.game.glow || T.game.edge)}">
+      <h2>대장간</h2>
+      <div class="anvil"><canvas id="fcv"></canvas></div>
+      <div class="fname">${esc(swordName(lv))} <small>${esc(T.en)}</small></div>
+      <div class="fstat">평타 피해 ×${st.dmg.toFixed(2)} · 사거리 +${st.reach.toFixed(1)}</div>
+      <div class="tiers">${TIERS.map((X, i) => `<div class="tier ${i <= t ? 'on' : ''} ${i === t ? 'cur' : ''}"><canvas data-t="${i}"></canvas><b>+${X.lv} ${esc(X.name)}</b><span>${esc(X.perk)}</span></div>`).join('')}</div>
+      <div class="fnext">${max ? '최대 강화 — 천하에 하나뿐인 검' : `다음 +${lv + 1}${next && lv + 1 === next.lv ? ` → <b>${esc(next.name)}</b>(으)로 모습이 바뀐다` : ''}<br>
+        비용 검혼 <b>${cost}</b> · 성공 <b>${Math.round(rate * 100)}%</b>${F.fails ? ` <span class="dim">(기본 ${Math.round(base * 100)}% + 장인의 기운 ${F.fails}회)</span>` : ''}`}</div>
+      <div class="fsouls">보유 검혼 <b>${F.souls.toLocaleString('ko-KR')}</b></div>
+      <div id="fres" class="fres">${msg}</div>
+      <div class="btns"><button id="bEnh" class="big" ${max || F.souls < cost ? 'disabled' : ''}>강화 (${max ? '최대' : `검혼 ${cost}`})</button><button id="bBack">돌아가기</button></div>
+      <p class="dim small">검혼은 적을 쓰러뜨리면 나온다 (보스는 많이). 죽어도 모은 검혼은 남는다. 실패해도 단계는 내려가지 않고, 실패할수록 다음 확률이 오른다.</p></div>`, 'dark');
+    paintSword($('#fcv'), t, 6);
+    menu.querySelectorAll('.tiers canvas').forEach((cv) => paintSword(cv, +cv.dataset.t, 2));
+    $('#bBack').onclick = () => { mode = prevMode === 'forge' ? 'title' : prevMode; back(); };
+    $('#bEnh').onclick = () => {
+      const btn = $('#bEnh'); btn.disabled = true;
+      const anvil = menu.querySelector('.anvil'); anvil.classList.add('hammer');
+      actions.sound('hit'); setTimeout(() => actions.sound('hit'), 220);
+      setTimeout(() => {
+        const was = tierOf(F.lv), res = enhance(F); saveForge(F); actions.applySword();
+        let m;
+        if (res.ok) {
+          const nt = tierOf(F.lv);
+          m = nt !== was ? `<div class="ok big">검이 모습을 바꾼다! — ${esc(TIERS[nt].name)}</div><div>${esc(TIERS[nt].perk)}</div>` : `<div class="ok">강화 성공! +${F.lv}</div>`;
+          actions.sound(nt !== was ? 'hidden' : 'parry');
+        } else { m = `<div class="bad">강화 실패… 장인의 기운이 쌓였다 (다음 ${Math.round(bonusOf(F) * 100)}%)</div>`; actions.sound('hurt'); }
+        mode = prevMode; forge(back, m);
+        const a2 = menu.querySelector('.anvil'); a2.classList.add(res.ok ? 'flash' : 'fail');
+      }, 650);
+    };
   }
   function help(back) {
     show(`<div class="panel help"><h2>조작법</h2>
@@ -107,7 +151,8 @@ export function createHud(g, actions) {
     show(`<div class="panel"><h2>일시정지</h2>
       <div class="chips">${p.skills.filter(Boolean).map((s) => `<span class="chip" style="--c:${hex(s.color)}" title="${esc(s.desc + ' ' + s.edesc)}">${esc(s.name)}</span>`).join('') || '<span class="dim">스킬 없음</span>'}</div>
       ${g.hiddenSpec ? hiddenCard(g.hiddenSpec) : '<p class="dim">스킬 5개를 모으면 히든 스킬이 열린다</p>'}
-      <div class="btns"><button id="bRes" class="big">계속</button><button id="bHelp">조작법</button><button id="bQuit">타이틀로</button></div></div>`);
+      <div class="btns"><button id="bRes" class="big">계속</button><button id="bForge">대장간</button><button id="bHelp">조작법</button><button id="bQuit">타이틀로</button></div></div>`);
+    $('#bForge').onclick = () => { mode = 'pause'; forge(() => { mode = 'play'; pause(); }); };
     $('#bRes').onclick = resume; $('#bHelp').onclick = () => { help(() => { mode = 'play'; pause(); }); mode = 'pause'; };
     $('#bQuit').onclick = () => { g.paused = false; actions.quit(); title(); };
     return true;
@@ -117,10 +162,11 @@ export function createHud(g, actions) {
     mode = 'end'; const p = g.player;
     show(`<div class="panel ${win ? 'win' : ''}"><h2>${win ? '천하 평정' : '쓰러졌다'}</h2>
       <p class="sub">${win ? '검 한 자루로 다섯 땅을 모두 평정했다.' : `${g.stage}장 · ${esc(STAGES[g.stage - 1].name)}에서`}</p>
-      <table class="stats"><tr><td>처치</td><td>${g.kills}</td></tr><tr><td>최대 연타</td><td>${p.maxCombo}</td></tr></table>
+      <table class="stats"><tr><td>처치</td><td>${g.kills}</td></tr><tr><td>최대 연타</td><td>${p.maxCombo}</td></tr><tr><td>모은 검혼</td><td>${g.runSouls} <span class="dim">(보유 ${F.souls})</span></td></tr></table>
       ${g.hiddenSpec ? hiddenCard(g.hiddenSpec) : ''}
-      <div class="btns"><button id="bAgain" class="big">다시 출정</button><button id="bTitle">타이틀로</button></div></div>`, 'dark');
+      <div class="btns"><button id="bAgain" class="big">다시 출정</button><button id="bForge">대장간</button><button id="bTitle">타이틀로</button></div></div>`, 'dark');
     $('#bAgain').onclick = () => { hide(); mode = 'play'; actions.start(); };
+    $('#bForge').onclick = () => forge(() => end(win));
     $('#bTitle').onclick = () => { actions.quit(); title(); };
   }
 
@@ -149,7 +195,7 @@ export function createHud(g, actions) {
   let last = '';
   function sync(dt) {
     if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) banner.className = ''; }
-    const p = g.player, playing = mode === 'play' || mode === 'pick' || mode === 'pause';
+    const p = g.player, playing = mode === 'play' || mode === 'pick' || mode === 'pause' || (mode === 'forge' && g.state === 'play');
     document.body.classList.toggle('ingame', playing);
     if (!playing) return;
     $('#hpFill').style.width = `${(p.hp / p.maxHp) * 100}%`;
@@ -161,7 +207,7 @@ export function createHud(g, actions) {
     $('#gText').textContent = hasH ? (p.gauge >= 100 ? `R · ${g.hiddenSpec.name}` : `히든 ${Math.floor(p.gauge)}%`) : `히든 스킬: 스킬 ${p.skills.filter(Boolean).length}/5`;
     const st = STAGES[g.stage - 1];
     $('#stage').textContent = g.lab ? '히든 스킬 실험실 · Esc 나가기' : `제${g.stage}장 ${st.name} · ${{ wave1: '잡병', mid: '중간 보스', wave2: '잔당', boss: '최종 보스', cleared: '정리', intro: '' }[g.phase] ?? ''}`;
-    $('#kills').textContent = g.lab ? '' : `처치 ${g.kills}`;
+    $('#kills').textContent = g.lab ? '' : `${swordName(g.sword.lv)} · 검혼 ${F.souls} · 처치 ${g.kills}`;
     for (let i = 0; i < 5; i++) {
       const el = $('#slot' + i), s = p.skills[i], locked = i >= p.slots;
       const key = `${i}:${s?.id}:${locked}`;

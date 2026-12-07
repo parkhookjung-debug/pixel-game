@@ -1,9 +1,10 @@
 // main.js — pixelcore 앱 하나, 장면 하나. 입력 → sim → 그리기.
 import { createApp, registerSynthAlias } from '../engine/pixelcore.js';
-import { createSim, W, H } from './sim.js?v=mxd7ie8j';
-import { bakeStage, envFor, ambFor, rampForEnemy, drawPlayer, drawEnemy, drawProjs, drawFx, drawHidden, drawWorldText, drawWorldText2d, disintegrate } from './render.js?v=mxd7ie8j';
-import { startFallback } from './fallback.js?v=mxd7ie8j';
-import { createHud } from './hud.js?v=mxd7ie8j';
+import { createSim, W, H } from './sim.js?v=mxd8ogbf';
+import { bakeStage, envFor, ambFor, rampForEnemy, drawPlayer, drawEnemy, drawProjs, drawFx, drawHidden, drawWorldText, drawWorldText2d, disintegrate } from './render.js?v=mxd8ogbf';
+import { startFallback } from './fallback.js?v=mxd8ogbf';
+import { createHud } from './hud.js?v=mxd8ogbf';
+import { loadForge, saveForge } from './forge.js?v=mxd8ogbf';
 
 const KEYS = {
   ArrowLeft: ['left'], KeyA: ['left'], ArrowRight: ['right'], KeyD: ['right'], ArrowUp: ['up'], KeyW: ['up'], ArrowDown: ['down'], KeyS: ['down'],
@@ -18,18 +19,24 @@ registerSynthAlias('skill_cast', 'ignite', 1.1);
 registerSynthAlias('hidden_burst', 'explosion', 0.7);
 
 let app = null, hud = null, bakedStage = 0;
+const forge = loadForge(); // 대장간: 강화 수치와 검혼은 판이 끝나도 남는다
+let saveT = 0;
 const SOUND = { swing: ['whoosh', 0.35], hit: ['hit', 0.45], parry: ['sword_parry', 1], deflect: ['sword_deflect', 0.8], hurt: ['hurt', 0.8], kill: ['land', 0.5], dash: ['dash', 0.5],
-  skill: ['skill_cast', 0.6], hidden: ['hidden_burst', 1], hiddenTick: ['hit', 0.7], hiddenEnd: ['explosion', 1], groggy: ['growl', 0.8], offer: ['pickup', 0.6], shoot: ['blip', 0.15] };
+  skill: ['skill_cast', 0.6], hidden: ['hidden_burst', 1], hiddenTick: ['hit', 0.7], hiddenEnd: ['explosion', 1], groggy: ['growl', 0.8], offer: ['pickup', 0.6], shoot: ['blip', 0.15], soul: ['blip', 0.12] };
 let lastHit = 0;
 function sound(name, d) {
   const s = SOUND[name]; if (!s || !app?.audio) return;
-  if (name === 'hit' || name === 'swing') { const now = performance.now(); if (now - lastHit < 45) return; lastHit = now; }
+  if (name === 'hit' || name === 'swing' || name === 'soul') { const now = performance.now(); if (now - lastHit < 45) return; lastHit = now; }
   try { app.audio.play(s[0], { gain: s[1], pitch: name === 'swing' && d ? 0.8 : 0.9 + Math.random() * 0.2 }); } catch { /* 소리 없음 */ }
 }
 
 const g = createSim({
   dress(e) { e.ramp = rampForEnemy(e); },
-  event(name, d) { sound(name, d); hud?.onEvent(name, d); if (name === 'kill') disintegrate(g, d); },
+  event(name, d) {
+    sound(name, d); hud?.onEvent(name, d); if (name === 'kill') disintegrate(g, d);
+    if (name === 'soul') { forge.souls += d; forge.total += d; const now = performance.now(); if (now - saveT > 1500) { saveT = now; saveForge(forge); } }
+    if (name === 'dead' || name === 'victory') saveForge(forge);
+  },
 });
 
 function rebake(stage) {
@@ -92,12 +99,14 @@ try {
   document.body.classList.add('lite');
 }
 hud = createHud(g, {
-  start() { g.startRun(); rebake(1); },
-  lab(ids) { g.startLab(ids); rebake(1); },
-  quit, sound,
+  start() { g.setSword(forge.lv); g.startRun(); rebake(1); },
+  lab(ids) { g.setSword(forge.lv); g.startLab(ids); rebake(1); },
+  quit() { saveForge(forge); quit(); }, sound, forge,
+  applySword() { g.setSword(forge.lv); },
 });
 let lastT = performance.now();
 (function hudLoop(t) { hud.sync(Math.min(0.1, (t - lastT) / 1000)); lastT = t; requestAnimationFrame(hudLoop); })(lastT);
 hud.title();
 if (!app.fallback) { app.start(); canvas.focus(); }
 globalThis.__game = g;
+addEventListener('pagehide', () => saveForge(forge));

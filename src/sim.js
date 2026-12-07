@@ -1,7 +1,8 @@
 // sim.js — 전투와 스테이지 진행. 그리기와 DOM은 모른다: render.js가 이 상태를 읽어 그리고, hud.js가 메뉴를 띄운다.
 // 1/60초 고정 틱으로만 움직인다 (pixelcore의 app 루프가 update(dt)를 부른다).
-import { elemBurst, hitSpark, stepParts } from './pfx.js?v=mxd7ie8j';
-import { SKILLS, ELEMS, ARCHS, genHidden } from './data.js?v=mxd7ie8j';
+import { elemBurst, hitSpark, stepParts } from './pfx.js?v=mxd8ogbf';
+import { SKILLS, ELEMS, ARCHS, genHidden } from './data.js?v=mxd8ogbf';
+import { swordStats } from './forge.js?v=mxd8ogbf';
 
 export const W = 384, H = 216;
 export const ARENA = { x0: 12, y0: 22, x1: W - 12, y1: H - 10 };
@@ -33,9 +34,9 @@ const S = {
     e.x += (Math.cos(a) * m + Math.cos(sa) * 0.5) * e.spd * dt; e.y += (Math.sin(a) * m + Math.sin(sa) * 0.5) * e.spd * dt; e.moving = true;
   } }),
   windup: (d) => ({ d, start(e, g) { e.tele = d; e.teleMax = d; aim(e, g); }, tick(e, g, dt) { e.tele -= dt; if (e.tele > 0.25) aim(e, g, 0.08); }, end(e) { e.tele = 0; } }),
-  melee: (range, arc, dmg, stag = 1) => ({ d: 0.12, start(e, g) { g.enemyMelee(e, range, arc, dmg, stag); } }),
-  lunge: (dist, dur) => ({ d: dur, start(e) { this.a = e.face; }, tick(e, g, dt) { e.x += (Math.cos(this.a) * dist / dur) * dt; e.y += (Math.sin(this.a) * dist / dur) * dt; } }),
-  charge: (dist, dur, dmg) => ({ d: dur, start(e) { this.a = e.face; this.hit = false; e.charging = true; }, tick(e, g, dt) {
+  melee: (range, arc, dmg, stag = 1) => ({ d: 0.12, range, arc, start(e, g) { g.enemyMelee(e, range, arc, dmg, stag); } }),
+  lunge: (dist, dur) => ({ d: dur, ldist: dist, start(e) { this.a = e.face; }, tick(e, g, dt) { e.x += (Math.cos(this.a) * dist / dur) * dt; e.y += (Math.sin(this.a) * dist / dur) * dt; } }),
+  charge: (dist, dur, dmg) => ({ d: dur, dist, start(e) { this.a = e.face; this.hit = false; e.charging = true; }, tick(e, g, dt) {
     e.x += (Math.cos(this.a) * dist / dur) * dt; e.y += (Math.sin(this.a) * dist / dur) * dt;
     const p = g.player;
     if (!this.hit && hyp(p.x - e.x, p.y - e.y) < e.r + p.r + 6) { this.hit = true; g.enemyMelee(e, e.r + 14, Math.PI, dmg, 1.6); }
@@ -128,7 +129,7 @@ export class Enemy {
 export class Player {
   constructor() {
     Object.assign(this, { x: W / 2, y: H / 2 + 20, r: 5, hp: 100, maxHp: 100, face: 0, swingT: 0, swingDur: 0.17, swingIdx: 0, swingAng: 0, swingArc: 1.25, swingReach: 26,
-      swingHit: null, thrust: false, queued: false, combo: 0, comboT: 0, maxCombo: 0, parryWin: 0, lastWin: -9, dashT: 0, dashCd: 0, dashAng: 0, invuln: 0, recoil: 0,
+      swingHit: null, thrust: false, queued: false, combo: 0, comboT: 0, maxCombo: 0, parryWin: 0, parryMax: 0.14, lastWin: -9, dashT: 0, dashCd: 0, dashAng: 0, invuln: 0, recoil: 0,
       buffT: 0, shieldT: 0, skills: [null, null, null, null, null], slots: 1, cds: [0, 0, 0, 0, 0], gauge: 0, hurtT: 0, walk: 0, vx: 0, vy: 0, moving: false });
   }
 }
@@ -139,10 +140,13 @@ export function createSim(hooks = {}) {
     t: 0, state: 'idle', player: new Player(), enemies: [], projs: [], fx: [], parts: [], floats: [],
     stage: 1, phase: 'intro', spawnQ: 0, spawnT: 0, hitstop: 0, shake: 0, kills: 0, lab: false,
     hidden: null, hiddenSpec: null, timers: [], boss: null, flash: 0, slowmo: 0,
+    sword: swordStats(0), souls: [], runSouls: 0,
     emit(name, data) { hooks.event?.(name, data); },
   };
   const P = () => g.player;
   g.after = (sec, fn) => g.timers.push({ t: sec, fn });
+  /** 강화 수치를 검에 반영 (main이 대장간 상태로 부른다) */
+  g.setSword = (lv) => { g.sword = swordStats(lv); };
 
   // ---- 입력 → 플레이어 -----------------------------------------------------------------------------------------
   function updatePlayer(dt, I) {
@@ -165,7 +169,7 @@ export function createSim(hooks = {}) {
       p.dashT = 0.13; p.dashCd = 0.55; p.invuln = Math.max(p.invuln, 0.2); p.dashAng = l ? Math.atan2(my, mx) : p.face; g.emit('dash');
     }
     // 평타: 누를 때마다 패링 창(0.14초)이 열린다. 꾹 누르면 연타는 계속되지만 패링 창은 새로 누를 때만.
-    if (I.attackPressed) { if (g.t - p.lastWin >= 0.26) { p.parryWin = 0.14; p.lastWin = g.t; } p.queued = true; }
+    if (I.attackPressed) { if (g.t - p.lastWin >= 0.26) { p.parryWin = p.parryMax = g.sword.counter ? 0.18 : 0.14; p.lastWin = g.t; } p.queued = true; }
     if (I.attackHeld) p.queued = true;
     if (p.swingT <= 0 && p.queued && p.recoil <= 0 && p.dashT <= 0) startSwing(p);
     if (p.swingT > 0) { p.swingT -= dt; swingHits(p); }
@@ -176,7 +180,14 @@ export function createSim(hooks = {}) {
   function startSwing(p) {
     const spd = 1 + Math.min(p.combo, 150) / 300 + (p.buffT > 0 ? 0.6 : 0);
     p.swingDur = 0.17 / spd; p.swingT = p.swingDur; p.swingIdx++; p.swingAng = p.face; p.swingHit = new Set(); p.queued = false;
-    p.thrust = p.swingIdx % 4 === 0; p.swingArc = p.thrust ? 0.45 : 1.25; p.swingReach = p.thrust ? 36 : 26;
+    const sw = g.sword;
+    p.thrust = p.swingIdx % 4 === 0; p.swingArc = p.thrust ? 0.45 : 1.25; p.swingReach = (p.thrust ? 36 : 26) + sw.reach * (p.thrust ? 1.3 : 1);
+    // 강철 장검(+3)부터 4타째 찌르기가, 천검(+15)은 모든 평타가 검기를 날린다
+    if (sw.heaven || (sw.wave && p.thrust)) {
+      const a = p.face, sp = p.thrust ? 280 : 240;
+      g.projs.push({ x: p.x + Math.cos(a) * 10, y: p.y + Math.sin(a) * 10, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: p.thrust ? 8 : 6, dmg: 9 * sw.dmg * (p.thrust ? 1.6 : 1),
+        hostile: false, pierce: true, life: p.thrust ? 0.42 : 0.3, kind: 'swave', tier: sw.tier, a });
+    }
     g.emit('swing', p.thrust);
   }
   function swingHits(p) {
@@ -186,13 +197,19 @@ export function createSim(hooks = {}) {
       if (d > p.swingReach + e.r) continue;
       if (d > e.r + 4 && angDiff(p.swingAng, Math.atan2(e.y - p.y, e.x - p.x)) > p.swingArc) continue;
       p.swingHit.add(e);
-      const dmg = 7 * (1 + Math.min(p.combo, 300) / 150) * (p.buffT > 0 ? 1.5 : 1) * (p.thrust ? 1.8 : 1);
+      const sw = g.sword, crit = sw.crit > 0 && Math.random() < sw.crit;
+      const dmg = 7 * sw.dmg * (1 + Math.min(p.combo, 300) / 150) * (p.buffT > 0 ? 1.5 : 1) * (p.thrust ? 1.8 : 1) * (crit ? 2 : 1);
       const a = Math.atan2(e.y - p.y, e.x - p.x);
-      g.hitEnemy(e, dmg, { kx: Math.cos(a) * (p.thrust ? 120 : 50), ky: Math.sin(a) * (p.thrust ? 120 : 50), melee: true });
+      g.hitEnemy(e, dmg, { kx: Math.cos(a) * (p.thrust ? 120 : 50), ky: Math.sin(a) * (p.thrust ? 120 : 50), melee: true, crit });
+      // 용린검(+12): 근처 다른 적에게 검영이 이어 벤다
+      if (sw.shadow && Math.random() < 0.35) {
+        const f = nearest(e.x, e.y, new Set([e])); 
+        if (f && hyp(f.x - e.x, f.y - e.y) < 70) { g.fx.push({ kind: 'shadow', x: e.x, y: e.y, x2: f.x, y2: f.y, t: 0, life: 0.22, tier: sw.tier }); g.hitEnemy(f, dmg * 0.6, { kx: 0, ky: 0 }); }
+      }
       p.combo++; p.comboT = 1.6; p.maxCombo = Math.max(p.maxCombo, p.combo); gain(0.6);
     }
   }
-  const gain = (n) => { const p = P(); if (p.skills.every(Boolean)) p.gauge = Math.min(100, p.gauge + n); };
+  const gain = (n) => { const p = P(); if (p.skills.every(Boolean)) p.gauge = Math.min(100, p.gauge + n * (g.sword.heaven ? 1.5 : 1)); };
 
   // ---- 피격·패링·반사 ------------------------------------------------------------------------------------------
   g.canParry = (sx, sy) => {
@@ -217,6 +234,11 @@ export function createSim(hooks = {}) {
       g.floatText(mx, my - 10, 'PARRY!', 0xffffff, 0.8);
       g.hitstop = Math.max(g.hitstop, 0.09); g.shake = Math.max(g.shake, 3); g.flash = 0.06;
       p.combo += 3; p.comboT = 1.6; gain(12); g.emit('parry');
+      // 흑요 대검(+9): 패링하는 순간 주변을 한 번 베어 낸다
+      if (g.sword.counter) {
+        g.fx.push({ kind: 'counter', x: p.x, y: p.y, t: 0, life: 0.3, tier: g.sword.tier });
+        for (const f of g.enemies) if (!f.dead && f !== e && hyp(f.x - p.x, f.y - p.y) < 44 + f.r) g.hitEnemy(f, 16 * g.sword.dmg, { kx: (f.x - p.x) * 3, ky: (f.y - p.y) * 3 });
+      }
       return;
     }
     if (p.dashT > 0 || p.invuln > 0) return;
@@ -282,7 +304,7 @@ export function createSim(hooks = {}) {
     let m = 1; if (e.groggy > 0) m *= 2; if (o.elem === 7 && e.boss) m *= 1.4;
     dmg *= m; e.hp -= dmg; if (!o.dot) e.flash = 0.08;
     if (o.quiet) e._quiet = (e._quiet ?? 0) + dmg;
-    else g.floatText(e.x + R(-4, 4), e.y - e.r - 6, String(Math.round(dmg + (e._quiet ?? 0))), o.dot ? 0xc6f064 : o.parry ? 0xffffff : o.elem != null ? ELEMS[o.elem].ramp[3] : 0xffe6c0, 0.5, o.dot);
+    else g.floatText(e.x + R(-4, 4), e.y - e.r - 6, String(Math.round(dmg + (e._quiet ?? 0))), o.dot ? 0xc6f064 : o.crit ? 0xffd040 : o.parry ? 0xffffff : o.elem != null ? ELEMS[o.elem].ramp[3] : 0xffe6c0, 0.5, o.dot);
     if (!o.dot) {
       const p = g.player, ha = Math.atan2(e.y - p.y, e.x - p.x);
       if (o.elem != null) elemBurst(g, o.elem, e.x, e.y - 4, o.chained ? 0.5 : 1);
@@ -315,7 +337,24 @@ export function createSim(hooks = {}) {
   function kill(e) {
     e.dead = true; g.kills++; g.burst(e.x, e.y, e.ramp ? e.ramp[3] : 0xffffff, e.boss ? 40 : 14, e.boss ? 160 : 100);
     gain(e.boss ? 25 : 2); g.emit('kill', e);
+    if (!g.lab) dropSouls(e.x, e.y - 6, e.type === 'lord' ? 45 : e.type === 'mid' ? 20 : e.type === 'brute' ? 3 : 1);
     if (e.boss) { g.slowmo = 0.8; g.shake = 6; g.fx.push({ kind: 'bossdie', x: e.x, y: e.y, t: 0, life: 1.0, ramp: e.ramp }); }
+  }
+  // ---- 검혼: 쓰러진 적에게서 나와 플레이어에게 빨려 든다. 모은 검혼으로 대장간에서 검을 강화한다 ----------------------------------
+  function dropSouls(x, y, n) {
+    const k = Math.min(n, 8);
+    for (let i = 0; i < k; i++) { const a = Math.random() * TAU, v = 40 + Math.random() * 50; g.souls.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, t: 0, n: Math.floor(n / k) + (i < n % k ? 1 : 0) }); }
+  }
+  g.addSouls = (n) => { g.runSouls += n; g.emit('soul', n); };
+  function updateSouls(dt) {
+    const p = P();
+    for (const s of g.souls) {
+      s.t += dt;
+      if (s.t < 0.35) { s.vx *= 0.9; s.vy *= 0.9; }
+      else { const dx = p.x - s.x, dy = p.y - 8 - s.y, d = hyp(dx, dy) || 1, sp = 120 + s.t * 420; s.vx = (dx / d) * sp; s.vy = (dy / d) * sp; if (d < 6) { s.done = true; g.addSouls(s.n); } }
+      s.x += s.vx * dt; s.y += s.vy * dt;
+    }
+    g.souls = g.souls.filter((s) => !s.done);
   }
   g.burst = (x, y, c, n, sp = 90) => {
     for (let i = 0; i < n; i++) { const a = Math.random() * TAU, v = sp * (0.3 + Math.random() * 0.7); g.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.35 + Math.random() * 0.3, max: 0.6, c, s: Math.random() < 0.3 ? 2 : 1 }); }
@@ -455,9 +494,10 @@ export function createSim(hooks = {}) {
   }
   function reward(which) {
     const p = P(), key = `${g.stage}-${which}`;
-    if (which === 'boss') p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.4);
+    if (which === 'boss') { p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.4); g.addSouls(10 * g.stage); }
+    for (const s of g.souls) g.addSouls(s.n); g.souls = [];
     if (UNLOCK[key]) p.slots = UNLOCK[key];
-    if (which === 'boss' && g.stage === STAGES.length) { g.state = 'victory'; g.emit('victory'); return; }
+    if (which === 'boss' && g.stage === STAGES.length) { g.addSouls(50); g.state = 'victory'; g.emit('victory'); return; }
     offer(() => {
       if (which === 'mid') startPhase('wave2');
       else { g.stage++; g.emit('stage', g.stage); g.after(2.2, () => startPhase('wave1')); g.phase = 'intro'; }
@@ -494,12 +534,12 @@ export function createSim(hooks = {}) {
   g.refreshHidden = refreshHidden;
 
   g.startRun = () => {
-    Object.assign(g, { t: 0, player: new Player(), enemies: [], projs: [], fx: [], parts: [], floats: [], stage: 1, phase: 'intro', kills: 0, hidden: null, hiddenSpec: null, timers: [], boss: null, lab: false });
+    Object.assign(g, { t: 0, player: new Player(), enemies: [], projs: [], fx: [], parts: [], floats: [], stage: 1, phase: 'intro', kills: 0, hidden: null, hiddenSpec: null, timers: [], boss: null, lab: false, souls: [], runSouls: 0 });
     g.state = 'play'; g.emit('stage', 1);
     g.after(0.4, () => offer(() => g.after(1.0, () => startPhase('wave1'))));
   };
   g.startLab = (ids) => {
-    Object.assign(g, { t: 0, player: new Player(), enemies: [], projs: [], fx: [], parts: [], floats: [], stage: 1, phase: 'lab', kills: 0, hidden: null, timers: [], boss: null, lab: true });
+    Object.assign(g, { t: 0, player: new Player(), enemies: [], projs: [], fx: [], parts: [], floats: [], stage: 1, phase: 'lab', kills: 0, hidden: null, timers: [], boss: null, lab: true, souls: [] });
     const p = P(); p.slots = 5; p.skills = ids.map((i) => SKILLS[i]); p.gauge = 100;
     g.hiddenSpec = genHidden(ids);
     g.state = 'play';
@@ -515,12 +555,13 @@ export function createSim(hooks = {}) {
     g.t += dt;
     for (const tm of g.timers) { tm.t -= dt; if (tm.t <= 0) tm.fn(); }
     g.timers = g.timers.filter((tm) => tm.t > 0);
-    if (g.hidden) { updateHidden(dt); updatePlayer(dt, { ...I, attackPressed: false, attackHeld: false, dashPressed: false, skill: [], hiddenPressed: false }); tickCosmetic(dt); updateFx(dt); return; }
+    if (g.hidden) { updateHidden(dt); updatePlayer(dt, { ...I, attackPressed: false, attackHeld: false, dashPressed: false, skill: [], hiddenPressed: false }); tickCosmetic(dt); updateFx(dt); updateSouls(dt); return; }
     updatePlayer(dt, I);
     for (const e of g.enemies) if (!e.dead) e.update(dt, g);
     separate();
     updateProjs(dt);
     updateFx(dt);
+    updateSouls(dt);
     g.enemies = g.enemies.filter((e) => !e.dead);
     if (g.lab) { P().gauge = 100; if (g.enemies.length < 5 && !g.timers.length) g.startLab(P().skills.map((s) => s.id)); }
     else if (g.state === 'play') updatePhase(dt);

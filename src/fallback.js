@@ -26,17 +26,17 @@ export async function startFallback({ scene, width: W, height: H, input: inputOp
   const input = createInput(inputOpts);
   input.pointer?.attach(canvas, toView);
   let audio = null;
-  try { audio = createAudio(audioOpts); } catch { /* 소리 없음 */ }
+  try { audio = createAudio({ ...audioOpts, muted: /[?&]mute/.test(location.search) }); } catch { /* 소리 없음 */ }
 
   // ---- 바닥: 구운 레이어의 albedo → 오프스크린 캔버스, 장면 분위기만큼 어둡게 -------------------------------------
   let floor = null;
   function setLayers(baked) {
     const L = (baked.layers ?? baked)[0];
     const off = document.createElement('canvas'); off.width = L.width; off.height = L.height;
-    const o = off.getContext('2d'), img = o.createImageData(L.width, L.height), src = L.albedo, m = mood();
+    const o = off.getContext('2d'), img = o.createImageData(L.width, L.height), src = L.albedo;
     for (let i = 0; i < L.width * L.height; i++) {
-      img.data[i * 4] = Math.min(255, src[i * 4] * m[0] * 1.5); img.data[i * 4 + 1] = Math.min(255, src[i * 4 + 1] * m[1] * 1.5);
-      img.data[i * 4 + 2] = Math.min(255, src[i * 4 + 2] * m[2] * 1.5); img.data[i * 4 + 3] = 255;
+      img.data[i * 4] = Math.min(255, src[i * 4] * 1.15); img.data[i * 4 + 1] = Math.min(255, src[i * 4 + 1] * 1.15);
+      img.data[i * 4 + 2] = Math.min(255, src[i * 4 + 2] * 1.15); img.data[i * 4 + 3] = 255;
     }
     o.putImageData(img, 0, 0); floor = off;
   }
@@ -76,7 +76,30 @@ export async function startFallback({ scene, width: W, height: H, input: inputOp
   };
   // 빛은 은은한 가산 원으로 흉내만
   const toHex = (lin) => { const s = (v) => Math.round(255 * Math.min(1, Math.max(0, v)) ** (1 / 2.2)); return (s(lin[0]) << 16) | (s(lin[1]) << 8) | s(lin[2]); };
-  const r = { batch, fx, addLight(l) { const c = toHex(l.color), a = Math.min(0.35, 0.12 * (l.intensity ?? 1)), rad = (l.radius ?? 64) * 0.6; const s = fs; fs = { blend: 'add', z: 0 }; fx.glow(l.x, l.y, rad, c, a); fs = s; } };
+  // 조명: 장면 분위기(어두운 주변광) 위에 빛을 더한 '빛 버퍼'를 만들어 화면에 곱한다 — pixelcore의 2D 조명을 흉내
+  let lights = [];
+  const lightBuf = document.createElement('canvas'); lightBuf.width = W; lightBuf.height = H;
+  const lctx = lightBuf.getContext('2d');
+  const r = { batch, fx, addLight(l) { if (lights.length < 48) lights.push(l); } };
+  function shadeScene() {
+    const m = mood(), amb = (v) => Math.round(255 * Math.min(1, v * 1.25));
+    lctx.globalCompositeOperation = 'source-over';
+    lctx.fillStyle = `rgb(${amb(m[0])},${amb(m[1])},${amb(m[2])})`; lctx.fillRect(0, 0, W, H);
+    lctx.globalCompositeOperation = 'lighter';
+    for (const l of lights) {
+      const c = toHex(l.color), k = Math.min(1, 0.55 * (l.intensity ?? 1)), rad = Math.max(4, (l.radius ?? 64) * 0.9);
+      const gr = lctx.createRadialGradient(l.x, l.y, 0, l.x, l.y, rad); gr.addColorStop(0, rgba(c, k)); gr.addColorStop(0.5, rgba(c, k * 0.35)); gr.addColorStop(1, rgba(c, 0));
+      lctx.fillStyle = gr; lctx.fillRect(l.x - rad, l.y - rad, rad * 2, rad * 2);
+    }
+    // 가장자리 어둡게 (비네트)
+    lctx.globalCompositeOperation = 'multiply';
+    const v = lctx.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, W * 0.62); v.addColorStop(0, '#fff'); v.addColorStop(1, '#6a6a7a');
+    lctx.fillStyle = v; lctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = 1; ctx.drawImage(lightBuf, 0, 0);
+    // 빛이 강한 곳은 살짝 번지게 (블룸 흉내)
+    ctx.globalCompositeOperation = 'lighter';
+    for (const l of lights) { if ((l.intensity ?? 1) < 0.8) continue; const c = toHex(l.color), rad = (l.radius ?? 64) * 0.35, gr = ctx.createRadialGradient(l.x, l.y, 0, l.x, l.y, rad); gr.addColorStop(0, rgba(c, 0.12)); gr.addColorStop(1, rgba(c, 0)); ctx.fillStyle = gr; ctx.fillRect(l.x - rad, l.y - rad, rad * 2, rad * 2); }
+  }
 
   // ---- 화면 위 글자 (ASCII 비트맵 폰트 대신 canvas 글꼴) -------------------------------------------------------------
   const ui = {
@@ -103,7 +126,9 @@ export async function startFallback({ scene, width: W, height: H, input: inputOp
     ctx.fillStyle = '#06060c'; ctx.fillRect(-8, -8, W + 16, H + 16);
     if (floor) ctx.drawImage(floor, 0, 0);
     queue = []; st = {}; fs = { blend: 'alpha', z: 0 };
+    lights = [];
     scene.render?.(r, 0, app);
+    shadeScene();
     for (const f of queue) f();
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
     scene.drawUi2d?.(ui, app);

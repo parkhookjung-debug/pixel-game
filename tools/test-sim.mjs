@@ -3,6 +3,7 @@ import { createSim, STAGES } from '../src/sim.js';
 const log = [];
 let offer = null;
 const g = createSim({ dress(e) { e.ramp = [0x111111, 0x333333, 0x777777, 0xaaaaaa, 0xffffff]; }, event(n, d) { if (n === 'offer') offer = d; if (['stage', 'victory', 'dead', 'hiddenUnlocked', 'hidden', 'parry', 'deflect'].includes(n)) log.push(n + (n === 'stage' ? d : '')); } });
+g.setSword(+(process.argv[2] ?? 0)); // node tools/test-sim.mjs 15 → +15 천검으로
 g.startRun();
 let t = 0, hiddenCasts = 0;
 const counts = {};
@@ -16,6 +17,6 @@ while (t < 60 * 60 * 25 && g.state !== 'victory' && g.state !== 'dead') {
   g.update(1 / 60, I); t++;
 }
 for (const l of log) counts[l] = (counts[l] ?? 0) + 1;
-console.log('state', g.state, 'stage', g.stage, 'phase', g.phase, 'minutes', (t / 3600).toFixed(1), 'kills', g.kills, 'slots', g.player.slots, 'skills', g.player.skills.filter(Boolean).length);
+console.log('state', g.state, 'stage', g.stage, 'phase', g.phase, 'minutes', (t / 3600).toFixed(1), 'kills', g.kills, 'slots', g.player.slots, 'skills', g.player.skills.filter(Boolean).length, 'sword', '+' + g.sword.lv, 'souls', g.runSouls);
 console.log(counts, 'hidden casts', hiddenCasts, 'hidden', g.hiddenSpec?.name);
 if (g.state !== 'victory') process.exitCode = 1;

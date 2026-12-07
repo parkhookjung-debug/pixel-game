@@ -69,6 +69,29 @@
   table { margin: 8px auto; border-collapse: collapse; text-align: left; font-size: 14px; }
   td { padding: 5px 10px; border-bottom: 1px solid #ffffff14; vertical-align: top; } td:first-child { color: #ffe06a; white-space: nowrap; }
   .w { color: #fff; } .stats td:last-child { font-size: 18px; }
+  /* 대장간 */
+  .swordline { color: #ffe6a0; margin: 4px 0; }
+  .forge { max-width: min(900px, 96vw); }
+  .forge .anvil { margin: 6px auto 4px; padding: 14px 10px; background: radial-gradient(ellipse at center, color-mix(in srgb, var(--sw) 22%, transparent), transparent 70%); display: inline-block; position: relative; }
+  .forge .anvil canvas { image-rendering: pixelated; display: block; max-width: 86vw; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--sw) 70%, transparent)); animation: swfloat 2.4s ease-in-out infinite; }
+  .forge .anvil::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 40%, #ffffff40 50%, transparent 60%); background-size: 250% 100%; animation: swshine 3s linear infinite; mix-blend-mode: screen; pointer-events: none; }
+  .forge .anvil.hammer canvas { animation: hammer .16s steps(2) infinite; }
+  .forge .anvil.flash { animation: fflash .7s ease-out; } .forge .anvil.fail { animation: ffail .5s ease-out; }
+  @keyframes swfloat { 50% { transform: translateY(-4px); } }
+  @keyframes swshine { from { background-position: 150% 0; } to { background-position: -100% 0; } }
+  @keyframes hammer { 0% { transform: translate(-3px, 1px); } 100% { transform: translate(3px, -1px); } }
+  @keyframes fflash { 0% { background-color: #fff; box-shadow: 0 0 60px #fff; } 100% { background-color: transparent; } }
+  @keyframes ffail { 0%, 100% { transform: none; } 20% { transform: translateX(-8px); } 60% { transform: translateX(8px); } }
+  .fname { font-size: 26px; font-weight: 900; color: #fff; text-shadow: 0 0 10px var(--sw); } .fname small { font-size: 13px; color: #aab; font-weight: 400; }
+  .fstat { color: #ccd; font-size: 14px; margin: 2px 0 10px; }
+  .tiers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0; }
+  .tier { border: 1px solid #ffffff20; padding: 6px; text-align: left; font-size: 12px; color: #889; background: #00000040; }
+  .tier canvas { image-rendering: pixelated; display: block; margin-bottom: 4px; filter: brightness(0) opacity(.45); }
+  .tier.on canvas { filter: none; } .tier.on { color: #dde; } .tier.cur { border-color: var(--sw); box-shadow: 0 0 10px color-mix(in srgb, var(--sw) 50%, transparent); }
+  .tier b { display: block; color: inherit; font-size: 13px; } .tier.on b { color: #fff; }
+  .fnext { margin: 10px 0 4px; font-size: 15px; } .fsouls { color: #7ae8ff; font-size: 15px; }
+  .fres { min-height: 22px; margin-top: 6px; } .fres .ok { color: #ffe06a; font-weight: 800; font-size: 18px; } .fres .ok.big { font-size: 24px; text-shadow: 0 0 12px #ffe06a; } .fres .bad { color: #ff8a8a; }
+  button:disabled { opacity: .4; cursor: default; }
 </style>
 </head>
 <body>
@@ -92,6 +115,6 @@
   addEventListener('error', (e) => { const m = String(e.message || e); if (toLite(m)) return; document.getElementById('err').textContent = m + gpuHelp(m); });
   addEventListener('unhandledrejection', (e) => { const m = String(e.reason && e.reason.stack || e.reason); if (toLite(m)) return; document.getElementById('err').textContent = m; });
 </script>
-<script type="module" src="src/main.js?v=mxd7ie8j"></script>
+<script type="module" src="src/main.js?v=mxd8ogbf"></script>
 </body>
 </html>
