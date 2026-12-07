@@ -87,9 +87,11 @@
 <pre id="err"></pre>
 <script>
   const gpuHelp = (m) => /webgl|\[gl\]|link failed|context/i.test(m) ? '\n\n이 브라우저에서 WebGL2 그래픽을 쓸 수 없어요. Chrome·Edge·Firefox 최신 버전에서 열고, 설정에서 "하드웨어 가속"이 켜져 있는지 확인해 주세요.' : '';
-  addEventListener('error', (e) => { const m = String(e.message || e); document.getElementById('err').textContent = m + gpuHelp(m); });
-  addEventListener('unhandledrejection', (e) => { document.getElementById('err').textContent = String(e.reason && e.reason.stack || e.reason); });
+  // 그래픽(WebGL) 오류가 잡히지 않고 올라오면 간이 렌더러(?lite=1)로 한 번 다시 연다
+  const toLite = (m) => { if (gpuHelp(m) && !/[?&]lite/.test(location.search)) { location.replace(location.pathname + '?lite=1'); return true; } return false; };
+  addEventListener('error', (e) => { const m = String(e.message || e); if (toLite(m)) return; document.getElementById('err').textContent = m + gpuHelp(m); });
+  addEventListener('unhandledrejection', (e) => { const m = String(e.reason && e.reason.stack || e.reason); if (toLite(m)) return; document.getElementById('err').textContent = m; });
 </script>
-<script type="module" src="src/main.js?v=mxd76gqt"></script>
+<script type="module" src="src/main.js?v=mxd7a3l7"></script>
 </body>
 </html>
