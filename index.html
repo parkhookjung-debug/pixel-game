@@ -87,6 +87,13 @@
   .tiers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0; }
   .tier { border: 1px solid #ffffff20; padding: 6px; text-align: left; font-size: 12px; color: #889; background: #00000040; }
   .tier canvas { image-rendering: pixelated; display: block; margin-bottom: 4px; filter: brightness(0) opacity(.45); }
+  .tier.alt canvas { filter: saturate(.5) opacity(.55); } .tier.alt { color: #99a; }
+  .paths { display: flex; gap: 8px; justify-content: center; margin: 10px 0 2px; }
+  .path { display: flex; flex-direction: column; min-width: 200px; } .path small { color: #aab; font-size: 12px; }
+  .path.light.sel { border-color: #ffe890; box-shadow: 0 0 12px #ffe89080; } .path.dark.sel { border-color: #b04aff; box-shadow: 0 0 12px #b04aff80; }
+  .dyes { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; margin: 8px 0; font-size: 13px; }
+  .dye { padding: 4px 8px; font-size: 13px; display: flex; align-items: center; gap: 5px; } .dye i { display: inline-block; width: 18px; height: 10px; border: 1px solid #000; }
+  .dye small { color: #889; font-size: 11px; } .dye.sel { border-color: #fff; background: #2a2a40; }
   .tier.on canvas { filter: none; } .tier.on { color: #dde; } .tier.cur { border-color: var(--sw); box-shadow: 0 0 10px color-mix(in srgb, var(--sw) 50%, transparent); }
   .tier b { display: block; color: inherit; font-size: 13px; } .tier.on b { color: #fff; }
   .fnext { margin: 10px 0 4px; font-size: 15px; } .fsouls { color: #7ae8ff; font-size: 15px; }
@@ -115,6 +122,6 @@
   addEventListener('error', (e) => { const m = String(e.message || e); if (toLite(m)) return; document.getElementById('err').textContent = m + gpuHelp(m); });
   addEventListener('unhandledrejection', (e) => { const m = String(e.reason && e.reason.stack || e.reason); if (toLite(m)) return; document.getElementById('err').textContent = m; });
 </script>
-<script type="module" src="src/main.js?v=mxd9z1a7"></script>
+<script type="module" src="src/main.js?v=mxdal1vm"></script>
 </body>
 </html>

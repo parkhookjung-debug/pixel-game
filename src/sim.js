@@ -1,8 +1,8 @@
 // sim.js — 전투와 스테이지 진행. 그리기와 DOM은 모른다: render.js가 이 상태를 읽어 그리고, hud.js가 메뉴를 띄운다.
 // 1/60초 고정 틱으로만 움직인다 (pixelcore의 app 루프가 update(dt)를 부른다).
-import { elemBurst, hitSpark, stepParts } from './pfx.js?v=mxd9z1a7';
-import { SKILLS, ELEMS, ARCHS, genHidden } from './data.js?v=mxd9z1a7';
-import { swordStats } from './forge.js?v=mxd9z1a7';
+import { elemBurst, hitSpark, stepParts } from './pfx.js?v=mxdal1vm';
+import { SKILLS, ELEMS, ARCHS, genHidden } from './data.js?v=mxdal1vm';
+import { swordStats } from './forge.js?v=mxdal1vm';
 
 export const W = 384, H = 216;
 export const ARENA = { x0: 12, y0: 22, x1: W - 12, y1: H - 10 };
@@ -146,7 +146,7 @@ export function createSim(hooks = {}) {
   const P = () => g.player;
   g.after = (sec, fn) => g.timers.push({ t: sec, fn });
   /** 강화 수치를 검에 반영 (main이 대장간 상태로 부른다) */
-  g.setSword = (lv) => { g.sword = swordStats(lv); };
+  g.setSword = (lv, path, dye) => { g.sword = swordStats(lv, path, dye); };
 
   // ---- 입력 → 플레이어 -----------------------------------------------------------------------------------------
   function updatePlayer(dt, I) {
@@ -186,7 +186,7 @@ export function createSim(hooks = {}) {
     if (sw.heaven || (sw.wave && p.thrust)) {
       const a = p.face, sp = p.thrust ? 280 : 240;
       g.projs.push({ x: p.x + Math.cos(a) * 10, y: p.y + Math.sin(a) * 10, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: p.thrust ? 8 : 6, dmg: 9 * sw.dmg * (p.thrust ? 1.6 : 1),
-        hostile: false, pierce: true, life: p.thrust ? 0.42 : 0.3, kind: 'swave', tier: sw.tier, a });
+        hostile: false, pierce: true, life: p.thrust ? 0.42 : 0.3, kind: 'swave', form: sw.form, elem: g.infuse?.main, a });
     }
     g.emit('swing', p.thrust);
   }
@@ -204,8 +204,15 @@ export function createSim(hooks = {}) {
       // 용린검(+12): 근처 다른 적에게 검영이 이어 벤다
       if (sw.shadow && Math.random() < 0.35) {
         const f = nearest(e.x, e.y, new Set([e])); 
-        if (f && hyp(f.x - e.x, f.y - e.y) < 70) { g.fx.push({ kind: 'shadow', x: e.x, y: e.y, x2: f.x, y2: f.y, t: 0, life: 0.22, tier: sw.tier }); g.hitEnemy(f, dmg * 0.6, { kx: 0, ky: 0 }); }
+        if (f && hyp(f.x - e.x, f.y - e.y) < 70) { g.fx.push({ kind: 'shadow', x: e.x, y: e.y, x2: f.x, y2: f.y, t: 0, life: 0.22, form: sw.form }); g.hitEnemy(f, dmg * 0.6, { kx: 0, ky: 0 }); }
       }
+      // 혈귀도(마도 +12): 벨 때마다 피를 빤다
+      if (sw.leech) p.hp = Math.min(p.maxHp, p.hp + sw.leech);
+      // 악검 멸천: 빈사의 일반 적은 처형
+      if (sw.ruin && !e.dead && !e.boss && e.hp > 0 && e.hp < e.maxHp * 0.2 && !e.type.startsWith('dummy')) { e.hp = 0; g.floatText(e.x, e.y - 16, 'RUIN', 0xc040ff, 0.7); kill(e); }
+      // 스킬 속성이 깃든 검: 평타에도 그 속성 효과가 가끔 터진다 (같은 속성 스킬이 많을수록 자주)
+      const inf = g.infuse;
+      if (inf && !e.dead && Math.random() < 0.12 + 0.08 * inf.count) { applyElem(e, inf.main, dmg * 0.5, {}); elemBurst(g, inf.main, e.x, e.y - 4, 0.45); }
       p.combo++; p.comboT = 1.6; p.maxCombo = Math.max(p.maxCombo, p.combo); gain(0.6);
     }
   }
@@ -236,7 +243,8 @@ export function createSim(hooks = {}) {
       p.combo += 3; p.comboT = 1.6; gain(12); g.emit('parry');
       // 흑요 대검(+9): 패링하는 순간 주변을 한 번 베어 낸다
       if (g.sword.counter) {
-        g.fx.push({ kind: 'counter', x: p.x, y: p.y, t: 0, life: 0.3, tier: g.sword.tier });
+        g.fx.push({ kind: 'counter', x: p.x, y: p.y, t: 0, life: 0.3, form: g.sword.form });
+        if (g.sword.holy) { p.hp = Math.min(p.maxHp, p.hp + 4); g.floatText(p.x, p.y - 20, '+4', 0xfff4c6, 0.6); }
         for (const f of g.enemies) if (!f.dead && f !== e && hyp(f.x - p.x, f.y - p.y) < 44 + f.r) g.hitEnemy(f, 16 * g.sword.dmg, { kx: (f.x - p.x) * 3, ky: (f.y - p.y) * 3 });
       }
       return;
@@ -246,6 +254,7 @@ export function createSim(hooks = {}) {
   };
   function hurt(dmg) {
     const p = P(); if (g.hidden || p.invuln > 0) return;
+    if (g.sword.ruin) dmg *= 1.15;
     p.hp -= dmg; p.invuln = 0.6; p.hurtT = 0.2; p.combo = 0; g.shake = Math.max(g.shake, 4); g.hitstop = Math.max(g.hitstop, 0.05);
     g.floatText(p.x, p.y - 14, `-${Math.round(dmg)}`, 0xff5060, 0.7); g.burst(p.x, p.y, 0xff3048, 10, 90); g.emit('hurt');
     if (g.lab) p.hp = Math.max(p.hp, 30);
@@ -337,6 +346,11 @@ export function createSim(hooks = {}) {
   function kill(e) {
     e.dead = true; g.kills++; g.burst(e.x, e.y, e.ramp ? e.ramp[3] : 0xffffff, e.boss ? 40 : 14, e.boss ? 160 : 100);
     gain(e.boss ? 25 : 2); g.emit('kill', e);
+    // 악검 멸천: 쓰러진 적이 검은 불꽃으로 터진다
+    if (g.sword.ruin && !e.type.startsWith('dummy')) {
+      g.fx.push({ kind: 'ruin', x: e.x, y: e.y, t: 0, life: 0.45 });
+      for (const f of g.enemies) if (!f.dead && f !== e && hyp(f.x - e.x, f.y - e.y) < 36 + f.r) g.hitEnemy(f, 14 * g.sword.dmg, { kx: (f.x - e.x) * 2, ky: (f.y - e.y) * 2 });
+    }
     if (!g.lab) dropSouls(e.x, e.y - 6, e.type === 'lord' ? 45 : e.type === 'mid' ? 20 : e.type === 'brute' ? 3 : 1);
     if (e.boss) { g.slowmo = 0.8; g.shake = 6; g.fx.push({ kind: 'bossdie', x: e.x, y: e.y, t: 0, life: 1.0, ramp: e.ramp }); }
   }
@@ -519,13 +533,26 @@ export function createSim(hooks = {}) {
     else if (card) {
       let i = slot ?? p.skills.findIndex((s, k) => !s && k < p.slots);
       if (i < 0) i = 0;
-      p.skills[i] = card; p.cds[i] = 0;
+      p.skills[i] = card; p.cds[i] = 0; p.lastElem = card.elem;
     }
     refreshHidden();
     g.state = 'play';
     const t = g.offerThen; g.offerThen = null; t?.();
   };
+  /** 검에 깃든 속성: 장착한 스킬 속성 중 가장 많은 것(같으면 나중에 고른 것) */
+  function refreshInfuse() {
+    const list = P().skills.filter(Boolean);
+    if (!list.length) { g.infuse = null; return; }
+    const cnt = new Map(); for (const sk of list) cnt.set(sk.elem, (cnt.get(sk.elem) ?? 0) + 1);
+    let main = cnt.has(P().lastElem) ? P().lastElem : list[list.length - 1].elem;
+    for (const [el, n] of cnt) if (n > cnt.get(main)) main = el;
+    const prev = g.infuse?.main;
+    g.infuse = { main, count: cnt.get(main), elems: [...cnt.keys()] };
+    if (prev !== main) g.emit('infuse', g.infuse);
+  }
+  g.refreshInfuse = refreshInfuse;
   function refreshHidden() {
+    refreshInfuse();
     const p = P();
     const prev = g.hiddenSpec;
     g.hiddenSpec = p.skills.every(Boolean) ? genHidden(p.skills.map((s) => s.id)) : null;
@@ -534,14 +561,14 @@ export function createSim(hooks = {}) {
   g.refreshHidden = refreshHidden;
 
   g.startRun = () => {
-    Object.assign(g, { t: 0, player: new Player(), enemies: [], projs: [], fx: [], parts: [], floats: [], stage: 1, phase: 'intro', kills: 0, hidden: null, hiddenSpec: null, timers: [], boss: null, lab: false, souls: [], runSouls: 0 });
+    Object.assign(g, { t: 0, player: new Player(), enemies: [], projs: [], fx: [], parts: [], floats: [], stage: 1, phase: 'intro', kills: 0, hidden: null, hiddenSpec: null, timers: [], boss: null, lab: false, souls: [], runSouls: 0, infuse: null });
     g.state = 'play'; g.emit('stage', 1);
     g.after(0.4, () => offer(() => g.after(1.0, () => startPhase('wave1'))));
   };
   g.startLab = (ids) => {
-    Object.assign(g, { t: 0, player: new Player(), enemies: [], projs: [], fx: [], parts: [], floats: [], stage: 1, phase: 'lab', kills: 0, hidden: null, timers: [], boss: null, lab: true, souls: [] });
+    Object.assign(g, { t: 0, player: new Player(), enemies: [], projs: [], fx: [], parts: [], floats: [], stage: 1, phase: 'lab', kills: 0, hidden: null, timers: [], boss: null, lab: true, souls: [], infuse: null });
     const p = P(); p.slots = 5; p.skills = ids.map((i) => SKILLS[i]); p.gauge = 100;
-    g.hiddenSpec = genHidden(ids);
+    g.hiddenSpec = genHidden(ids); refreshInfuse();
     g.state = 'play';
     const pts = [[W / 2 - 70, 70, 'dummy'], [W / 2 + 70, 70, 'dummy'], [W / 2, 60, 'dummyArcher'], [W / 2 - 110, 150, 'dummy'], [W / 2 + 110, 150, 'dummyArcher']];
     for (const [x, y, t] of pts) g.spawnAt(t, x, y);

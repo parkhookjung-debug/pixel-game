@@ -1,8 +1,8 @@
 // hud.js — 한국어가 필요한 화면(HUD, 메뉴, 스킬 카드, 히든 스킬 이름)은 DOM으로 그린다.
 // pixelcore의 비트맵 폰트는 ASCII만 있어서, 게임 화면 위 숫자·영문 알림만 캔버스에 그린다.
-import { SKILLS, ELEMS, ARCHS, genHidden, C100_5 } from './data.js?v=mxd9z1a7';
-import { STAGES } from './sim.js?v=mxd9z1a7';
-import { TIERS, MAX_LV, tierOf, costOf, rateOf, bonusOf, swordStats, enhance, saveForge, paintSword } from './forge.js?v=mxd9z1a7';
+import { SKILLS, ELEMS, ARCHS, genHidden, C100_5 } from './data.js?v=mxdal1vm';
+import { STAGES } from './sim.js?v=mxdal1vm';
+import { FORMS, PATHS, DYES, MAX_LV, tierOf, formOf, costOf, rateOf, bonusOf, swordStats, enhance, saveForge, paintSword } from './forge.js?v=mxdal1vm';
 
 const $ = (sel) => document.querySelector(sel);
 const hex = (c) => '#' + c.toString(16).padStart(6, '0');
@@ -30,7 +30,7 @@ export function createHud(g, actions) {
   function hide() { menu.className = ''; menu.innerHTML = ''; }
 
   const F = actions.forge; // 대장간 진행 상태 (main이 불러 둠)
-  const swordName = (lv) => `+${lv} ${TIERS[tierOf(lv)].name}`;
+  const swordName = (lv, path = F.path) => `+${lv} ${FORMS[formOf(lv, path)].name}`;
   function title() {
     mode = 'title'; const dex = Object.keys(loadDex()).length;
     show(`<div class="panel title">
@@ -49,37 +49,47 @@ export function createHud(g, actions) {
   // ---- 대장간: 검혼으로 검 강화 ----------------------------------------------------------------------------------
   function forge(back, msg = '') {
     const prevMode = mode; mode = 'forge';
-    const lv = F.lv, t = tierOf(lv), T = TIERS[t], st = swordStats(lv), max = lv >= MAX_LV;
-    const cost = costOf(lv), rate = bonusOf(F), base = rateOf(lv), next = TIERS[t + 1];
+    const lv = F.lv, t = tierOf(lv), fi = formOf(lv, F.path), X = FORMS[fi], st = swordStats(lv, F.path, F.dye), max = lv >= MAX_LV;
+    const cost = costOf(lv), rate = bonusOf(F), base = rateOf(lv), nf = max ? null : FORMS[formOf(lv + 1, F.path)];
     const c = (n) => '#' + n.toString(16).padStart(6, '0');
-    show(`<div class="panel forge" style="--sw:${c(T.game.glow || T.game.edge)}">
+    const formCell = (i) => { const Y = FORMS[i], reached = t >= Y.stage, mine = !Y.path || Y.path === F.path;
+      return `<div class="tier ${reached && mine ? 'on' : reached ? 'alt' : ''} ${i === fi ? 'cur' : ''}"><canvas data-t="${i}"></canvas><b>+${Y.lv} ${esc(Y.name)}</b><span>${esc(Y.perk)}</span></div>`; };
+    show(`<div class="panel forge" style="--sw:${c(X.game.glow || X.game.edge)}">
       <h2>대장간</h2>
       <div class="anvil"><canvas id="fcv"></canvas></div>
-      <div class="fname">${esc(swordName(lv))} <small>${esc(T.en)}</small></div>
-      <div class="fstat">평타 피해 ×${st.dmg.toFixed(2)} · 사거리 +${st.reach.toFixed(1)}</div>
-      <div class="tiers">${TIERS.map((X, i) => `<div class="tier ${i <= t ? 'on' : ''} ${i === t ? 'cur' : ''}"><canvas data-t="${i}"></canvas><b>+${X.lv} ${esc(X.name)}</b><span>${esc(X.perk)}</span></div>`).join('')}</div>
-      <div class="fnext">${max ? '최대 강화 — 천하에 하나뿐인 검' : `다음 +${lv + 1}${next && lv + 1 === next.lv ? ` → <b>${esc(next.name)}</b>(으)로 모습이 바뀐다` : ''}<br>
+      <div class="fname">${esc(swordName(lv))} <small>${esc(X.en)}</small></div>
+      <div class="fstat">평타 피해 ×${st.dmg.toFixed(2)} · 사거리 +${st.reach.toFixed(1)} · 판 중에 고른 스킬의 속성이 검에 깃든다</div>
+      <div class="paths">${Object.entries(PATHS).map(([k, P]) => `<button class="path ${F.path === k ? 'sel' : ''} ${k}" data-p="${k}"><b>${esc(P.name)}</b><small>${esc(P.desc)}</small></button>`).join('')}</div>
+      <p class="dim small">${lv < 9 ? '+9부터 고른 길의 검으로 자란다. 길은 언제든 무료로 바꿀 수 있다.' : '길은 언제든 무료로 바꿀 수 있다 — 같은 강화 수치로 다른 검이 된다.'}</p>
+      <div class="tiers">${[0, 1, 2, 3, 4, 5, 6, 7, 8].map(formCell).join('')}</div>
+      <div class="dyes"><span>검 색</span>${DYES.map((D) => { const open = F.total >= D.need; const sw = D.b != null ? `linear-gradient(90deg,${c(D.d)},${c(D.b)},${c(D.e)})` : `linear-gradient(90deg,${c(X.pal.d)},${c(X.pal.b)},${c(X.pal.e)})`;
+        return `<button class="dye ${F.dye === D.key ? 'sel' : ''}" data-d="${D.key}" ${open ? '' : 'disabled'} title="${open ? '' : `검혼을 누적 ${D.need} 모으면 열림`}"><i style="background:${sw}"></i>${esc(D.name)}${open ? '' : `<small>누적 ${D.need}</small>`}</button>`; }).join('')}</div>
+      <div class="fnext">${max ? '최대 강화 — 천하에 하나뿐인 검' : `다음 +${lv + 1}${nf !== X ? ` → <b>${esc(nf.name)}</b>(으)로 모습이 바뀐다` : ''}<br>
         비용 검혼 <b>${cost}</b> · 성공 <b>${Math.round(rate * 100)}%</b>${F.fails ? ` <span class="dim">(기본 ${Math.round(base * 100)}% + 장인의 기운 ${F.fails}회)</span>` : ''}`}</div>
-      <div class="fsouls">보유 검혼 <b>${F.souls.toLocaleString('ko-KR')}</b></div>
+      <div class="fsouls">보유 검혼 <b>${F.souls.toLocaleString('ko-KR')}</b> <span class="dim">(누적 ${F.total.toLocaleString('ko-KR')})</span></div>
       <div id="fres" class="fres">${msg}</div>
       <div class="btns"><button id="bEnh" class="big" ${max || F.souls < cost ? 'disabled' : ''}>강화 (${max ? '최대' : `검혼 ${cost}`})</button><button id="bBack">돌아가기</button></div>
       <p class="dim small">검혼은 적을 쓰러뜨리면 나온다 (보스는 많이). 죽어도 모은 검혼은 남는다. 실패해도 단계는 내려가지 않고, 실패할수록 다음 확률이 오른다.</p></div>`, 'dark');
-    paintSword($('#fcv'), t, 6);
-    menu.querySelectorAll('.tiers canvas').forEach((cv) => paintSword(cv, +cv.dataset.t, 2));
+    paintSword($('#fcv'), fi, 6, F.dye);
+    menu.querySelectorAll('.tiers canvas').forEach((cv) => paintSword(cv, +cv.dataset.t, 2, +cv.dataset.t === fi ? F.dye : 'base'));
+    const again = (m = '') => { mode = prevMode; forge(back, m); };
+    const save = () => { saveForge(F); actions.applySword(); };
+    menu.querySelectorAll('.path').forEach((b) => b.onclick = () => { if (F.path === b.dataset.p) return; F.path = b.dataset.p; save(); actions.sound('swing'); again(lv >= 9 ? `<div class="ok">${esc(FORMS[formOf(lv, F.path)].name)}(으)로 다시 벼려졌다</div>` : ''); });
+    menu.querySelectorAll('.dye').forEach((b) => b.onclick = () => { F.dye = b.dataset.d; save(); actions.sound('swing'); again(); });
     $('#bBack').onclick = () => { mode = prevMode === 'forge' ? 'title' : prevMode; back(); };
     $('#bEnh').onclick = () => {
       const btn = $('#bEnh'); btn.disabled = true;
       const anvil = menu.querySelector('.anvil'); anvil.classList.add('hammer');
       actions.sound('hit'); setTimeout(() => actions.sound('hit'), 220);
       setTimeout(() => {
-        const was = tierOf(F.lv), res = enhance(F); saveForge(F); actions.applySword();
+        const was = formOf(F.lv, F.path), res = enhance(F); save();
         let m;
         if (res.ok) {
-          const nt = tierOf(F.lv);
-          m = nt !== was ? `<div class="ok big">검이 모습을 바꾼다! — ${esc(TIERS[nt].name)}</div><div>${esc(TIERS[nt].perk)}</div>` : `<div class="ok">강화 성공! +${F.lv}</div>`;
+          const nt = formOf(F.lv, F.path);
+          m = nt !== was ? `<div class="ok big">검이 모습을 바꾼다! — ${esc(FORMS[nt].name)}</div><div>${esc(FORMS[nt].perk)}</div>` : `<div class="ok">강화 성공! +${F.lv}</div>`;
           actions.sound(nt !== was ? 'hidden' : 'parry');
         } else { m = `<div class="bad">강화 실패… 장인의 기운이 쌓였다 (다음 ${Math.round(bonusOf(F) * 100)}%)</div>`; actions.sound('hurt'); }
-        mode = prevMode; forge(back, m);
+        again(m);
         const a2 = menu.querySelector('.anvil'); a2.classList.add(res.ok ? 'flash' : 'fail');
       }, 650);
     };
@@ -176,6 +186,7 @@ export function createHud(g, actions) {
   }
   function onEvent(name, d) {
     if (name === 'banner') showBanner(d.title, d.sub, d.boss);
+    else if (name === 'infuse') { if (!g.lab) showBanner(`검에 ${ELEMS[d.main].name}의 기운이 깃들었다`, `평타에도 ${ELEMS[d.main].kr} 효과 — ${ELEMS[d.main].desc}`); }
     else if (name === 'stage') showBanner(`제${d}장 · ${STAGES[d - 1].name}`, d === 1 ? '검 한 자루로 세상을 평정하라' : '다음 땅으로');
     else if (name === 'offer') offer(d);
     else if (name === 'dead') setTimeout(() => end(false), 900);
@@ -207,7 +218,7 @@ export function createHud(g, actions) {
     $('#gText').textContent = hasH ? (p.gauge >= 100 ? `R · ${g.hiddenSpec.name}` : `히든 ${Math.floor(p.gauge)}%`) : `히든 스킬: 스킬 ${p.skills.filter(Boolean).length}/5`;
     const st = STAGES[g.stage - 1];
     $('#stage').textContent = g.lab ? '히든 스킬 실험실 · Esc 나가기' : `제${g.stage}장 ${st.name} · ${{ wave1: '잡병', mid: '중간 보스', wave2: '잔당', boss: '최종 보스', cleared: '정리', intro: '' }[g.phase] ?? ''}`;
-    $('#kills').textContent = g.lab ? '' : `${swordName(g.sword.lv)} · 검혼 ${F.souls} · 처치 ${g.kills}`;
+    $('#kills').textContent = g.lab ? '' : `+${g.sword.lv} ${FORMS[g.sword.form].name}${g.infuse ? `(${ELEMS[g.infuse.main].name})` : ''} · 검혼 ${F.souls} · 처치 ${g.kills}`;
     for (let i = 0; i < 5; i++) {
       const el = $('#slot' + i), s = p.skills[i], locked = i >= p.slots;
       const key = `${i}:${s?.id}:${locked}`;

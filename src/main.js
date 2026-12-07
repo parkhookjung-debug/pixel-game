@@ -1,10 +1,10 @@
 // main.js — pixelcore 앱 하나, 장면 하나. 입력 → sim → 그리기.
 import { createApp, registerSynthAlias } from '../engine/pixelcore.js';
-import { createSim, W, H } from './sim.js?v=mxd9z1a7';
-import { bakeStage, envFor, ambFor, rampForEnemy, drawPlayer, drawEnemy, drawProjs, drawFx, drawHidden, drawWorldText, drawWorldText2d, disintegrate } from './render.js?v=mxd9z1a7';
-import { startFallback } from './fallback.js?v=mxd9z1a7';
-import { createHud } from './hud.js?v=mxd9z1a7';
-import { loadForge, saveForge } from './forge.js?v=mxd9z1a7';
+import { createSim, W, H } from './sim.js?v=mxdal1vm';
+import { bakeStage, envFor, ambFor, rampForEnemy, drawPlayer, drawEnemy, drawProjs, drawFx, drawHidden, drawWorldText, drawWorldText2d, disintegrate } from './render.js?v=mxdal1vm';
+import { startFallback } from './fallback.js?v=mxdal1vm';
+import { createHud } from './hud.js?v=mxdal1vm';
+import { loadForge, saveForge } from './forge.js?v=mxdal1vm';
 
 const KEYS = {
   ArrowLeft: ['left'], KeyA: ['left'], ArrowRight: ['right'], KeyD: ['right'], ArrowUp: ['up'], KeyW: ['up'], ArrowDown: ['down'], KeyS: ['down'],
@@ -99,10 +99,10 @@ try {
   document.body.classList.add('lite');
 }
 hud = createHud(g, {
-  start() { g.setSword(forge.lv); g.startRun(); rebake(1); },
-  lab(ids) { g.setSword(forge.lv); g.startLab(ids); rebake(1); },
+  start() { g.setSword(forge.lv, forge.path, forge.dye); g.startRun(); rebake(1); },
+  lab(ids) { g.setSword(forge.lv, forge.path, forge.dye); g.startLab(ids); rebake(1); },
   quit() { saveForge(forge); quit(); }, sound, forge,
-  applySword() { g.setSword(forge.lv); },
+  applySword() { g.setSword(forge.lv, forge.path, forge.dye); },
 });
 let lastT = performance.now();
 (function hudLoop(t) { hud.sync(Math.min(0.1, (t - lastT) / 1000)); lastT = t; requestAnimationFrame(hudLoop); })(lastT);

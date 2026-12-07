@@ -4,11 +4,11 @@ import {
   bakeScene, Z, rampFrom, buildPalette, registerPalette, hexToLinear,
   shapeRect, shapeBlob, formFlat, formRelief, patternOf, paintSurface, font, scaleFont, FONT_BOLD, FONT_UI,
 } from '../engine/pixelcore.js';
-import { ELEMS, ARCHS } from './data.js?v=mxd9z1a7';
-import { SPRITES, drawSprite, spritePixels } from './sprites.js?v=mxd9z1a7';
-import { drawParts, trail, part, elemBurst } from './pfx.js?v=mxd9z1a7';
-import { W, H, ARENA } from './sim.js?v=mxd9z1a7';
-import { TIERS } from './forge.js?v=mxd9z1a7';
+import { ELEMS, ARCHS } from './data.js?v=mxdal1vm';
+import { SPRITES, drawSprite, spritePixels } from './sprites.js?v=mxdal1vm';
+import { drawParts, trail, part, elemBurst } from './pfx.js?v=mxdal1vm';
+import { W, H, ARENA } from './sim.js?v=mxdal1vm';
+import { FORMS, DYES, dyeOf } from './forge.js?v=mxdal1vm';
 
 const TAU = Math.PI * 2;
 
@@ -55,7 +55,7 @@ const MOODS = [
 const ramps = [RAMP.skin, RAMP.coat, RAMP.band, RAMP.steel, RAMP.hair, RAMP.grunt, RAMP.archer, RAMP.brute, RAMP.caster, RAMP.dummy, ...RAMP.boss, RAMP.white,
   ...FLOORS.flatMap((f) => [f.ramp, f.edge]), ...ELEMS.map((e) => e.ramp), RAMP.gold, RAMP.leather, [0xffe06a, 0xff5060, 0x9ae6ff, 0xc6f064, 0xc09aff], RAMP.ink];
 const SOUL = 0x7ae8ff;
-const swordColors = TIERS.flatMap((t) => [t.game.blade, t.game.edge, t.game.guard, t.game.trail, t.game.glow].filter(Boolean));
+const swordColors = [...FORMS.flatMap((t) => [t.game.blade, t.game.edge, t.game.guard, t.game.trail, t.game.glow, t.game.runes]), ...DYES.flatMap((d) => [d.b, d.e, d.trail])].filter(Boolean);
 registerPalette('sword', buildPalette({ ramps, colors: [...FLOORS.map((f) => f.deco), ...swordColors, SOUL] }));
 
 export const ambFor = (stage) => MOODS[(stage - 1) % MOODS.length].amb;
@@ -114,9 +114,16 @@ export function rampForEnemy(e) {
 
 function shadow(r, x, y, rx) { r.fx.style({ blend: 'alpha', lit: false, gain: 1, z: Z.ACTOR + 0.01 }); r.fx.ellipse(x, y, rx, rx * 0.4, 0x06060c, 0.45); }
 
-/** 손에 든 검. 강화 형태(tier)마다 길이·폭·색·코등이·빛이 다르다 (forge.js TIERS.game) */
+/** 지금 검의 색: 모양(FORMS) 기본색 → 도색(DYES) → 스킬 속성이 깃들면 날·빛·궤적이 그 속성 색 */
+function swordLook(g) {
+  const sw = g.sword, T = FORMS[sw.form].game, D = dyeOf(sw.dye), inf = g.infuse;
+  const look = { T, blade: D.b ?? T.blade, edge: D.e ?? T.edge, glow: T.glow, trail: D.trail ?? T.trail, el: null, n: 0 };
+  if (inf) { const R = ELEMS[inf.main].ramp; look.el = inf.main; look.n = inf.count; look.edge = R[3]; look.glow = R[2]; look.trail = R[3]; look.core = R[4]; }
+  return look;
+}
+/** 손에 든 검. 모양마다 길이·폭·코등이·빛이 다르고, 고른 스킬의 속성이 날에 깃든다 */
 function sword(r, g, hx, hy, a, len, glow, behind = false) {
-  const b = r.batch, sw = g.sword, T = TIERS[sw.tier].game;
+  const b = r.batch, sw = g.sword, L = swordLook(g), T = L.T;
   len = len * (T.len / 11);
   // 위에서 비스듬히 내려다보는 시점: 위아래로 향한 검은 조금 짧아 보인다
   const ca = Math.cos(a), sa = Math.sin(a) * 0.8, nx = -Math.sin(a), ny = ca;
@@ -125,24 +132,31 @@ function sword(r, g, hx, hy, a, len, glow, behind = false) {
   // 손잡이(뒤로 짧게)
   b.style({ ...ST_FLAT, z: Z.ACTOR - 0.03 + dz });
   b.line(hx, hy, hx - ca * 3, hy - sa * 3, 1, RAMP.leather[1]);
-  // 검신 + 날 끝 하이라이트
+  // 검신 + 날 하이라이트
   b.style(glow && !behind ? ST_GLINT : { ...ST_FLAT, z: Z.ACTOR - 0.02 + dz });
-  b.line(hx + ca * 2, hy + sa * 2, tx, ty, T.w, glow ? T.edge : T.blade);
-  if (T.w >= 3) b.line(hx + ca * 3 + nx, hy + sa * 3 + ny, tx - ca * 2 + nx, ty - sa * 2 + ny, 1, T.edge);
-  // 흑요 대검: 검신의 붉은 룬
-  if (sw.tier === 3 && !behind) { r.fx.style({ blend: 'add', lit: false, gain: 1.4, z: 0 }); for (let i = 4; i < len - 2; i += 3) r.fx.pixel(Math.round(hx + ca * i), Math.round(hy + sa * i), 0xff3030, 0.6 + 0.4 * Math.sin(g.t * 6 + i)); }
+  b.line(hx + ca * 2, hy + sa * 2, tx, ty, T.w, glow && L.el == null ? L.edge : L.blade);
+  if (T.w >= 3 || L.el != null) b.line(hx + ca * 3 + nx * (T.w >= 3 ? 1 : 0.5), hy + sa * 3 + ny * (T.w >= 3 ? 1 : 0.5), tx - ca * 2 + nx, ty - sa * 2 + ny, 1, L.edge);
+  // 룬·균열 (흑요 대검, 악검)
+  if (T.runes && !behind) { r.fx.style({ blend: 'add', lit: false, gain: 1.4, z: 0 }); for (let i = 4; i < len - 2; i += 3) r.fx.pixel(Math.round(hx + ca * i), Math.round(hy + sa * i), T.runes, 0.6 + 0.4 * Math.sin(g.t * 6 + i)); }
   // 코등이
   b.style({ ...ST_FLAT, z: Z.ACTOR - 0.03 + dz });
   const gw = T.gw * 0.7;
   b.line(hx + ca * 1.5 - nx * gw, hy + sa * 1.5 - ny * gw, hx + ca * 1.5 + nx * gw, hy + sa * 1.5 + ny * gw, sw.tier >= 3 ? 2 : 1, T.guard);
-  // 빛나는 검 (청강검부터)
-  if (T.glow) {
+  const at = (q) => [hx + ca * q, hy + sa * q + 6];
+  // 빛나는 검 (청강검부터, 또는 속성이 깃들면)
+  if (L.glow) {
     r.fx.style({ blend: 'add', lit: false, gain: 1.2, z: 0 });
-    r.fx.glow(hx + ca * len * 0.6, hy + sa * len * 0.6, 4 + sw.tier, T.glow, glow ? 0.45 : 0.22 + 0.08 * Math.sin(g.t * 4));
-    if (sw.tier >= 4 && Math.random() < (sw.tier === 5 ? 0.35 : 0.15)) { const q = Math.random() * len; part(g, hx + ca * q, hy + sa * q + 6, { vx: (Math.random() - 0.5) * 10, vy: -14 - Math.random() * 10, life: 0.5, c: sw.tier === 5 ? 0xffffff : T.glow, shape: sw.tier === 5 ? 'star' : 'px' }); }
+    r.fx.glow(hx + ca * len * 0.6, hy + sa * len * 0.6, 4 + sw.tier + L.n, L.glow, glow ? 0.45 : 0.2 + 0.05 * L.n + 0.08 * Math.sin(g.t * 4));
   }
+  const rnd = Math.random;
+  if (sw.form === 4 || sw.form === 5) { if (rnd() < (sw.form === 5 ? 0.35 : 0.15)) { const [x, y] = at(rnd() * len); part(g, x, y, { vx: (rnd() - 0.5) * 10, vy: -14 - rnd() * 10, life: 0.5, c: sw.form === 5 ? 0xffffff : T.glow, shape: sw.form === 5 ? 'star' : 'px' }); } }
+  if (sw.form === 7 && rnd() < 0.12) { const [x, y] = at(len * (0.4 + rnd() * 0.6)); part(g, x, y, { vx: 0, vy: 10, g: 220, life: 0.45, c: 0xc01830, shape: 'drop', drag: 1 }); } // 피가 떨어진다
+  if (sw.form === 8 && rnd() < 0.3) { const [x, y] = at(rnd() * len); part(g, x, y, { vx: (rnd() - 0.5) * 8, vy: -10 - rnd() * 8, life: 0.7, c: 0x2a0e3a, shape: 'smoke', s: 2 + rnd() * 2, drag: 0.97 }); }   // 검은 불꽃 연기
+  // 스킬 속성이 깃든 검: 그 속성의 불씨·서리·번개 조각이 날을 따라 피어오른다 (같은 속성 스킬이 많을수록 많이)
+  if (L.el != null && rnd() < 0.18 + 0.12 * L.n) { const [x, y] = at(len * (0.3 + rnd() * 0.7)); trail(g, L.el, x, y, 1, 1); }
+  if (g.infuse && g.infuse.elems.length > 1 && rnd() < 0.12) { const el = g.infuse.elems[Math.floor(rnd() * g.infuse.elems.length)]; const [x, y] = at(len * rnd()); trail(g, el, x, y, 1, 1); }
 }
-const trailOf = (g) => TIERS[g.sword.tier].game.trail;
+const trailOf = (g) => swordLook(g).trail;
 
 /** 베기 잔상: 검끝(a1) 쪽이 가장 두껍고 꼬리(a0)로 갈수록 가늘고 흐려지는 초승달. 시점에 맞춰 세로를 0.8로 눌렀다 */
 function smear(fx, x, y, rad, a0, a1, w, c, alpha, n = 9) {
@@ -239,21 +253,21 @@ export function drawPlayer(r, g) {
   if (!behind) drawSword();
   if (swinging) {
     const hx = S.hx + lx, hy = S.hy + ly, a = S.a, dir = S.dir, k = S.k;
-    const reach = S.len * (TIERS[g.sword.tier].game.len / 11);
+    const reach = S.len * (FORMS[g.sword.form].game.len / 11), LK = swordLook(g);
     const TC = p.buffT > 0 ? 0xffe06a : trailOf(g);
     r.fx.style({ blend: 'add', lit: false, gain: 1.2, z: 0 });
     // 검 궤적: 지나온 각도마다 검신 잔상 (빠르게 움직일 때만, 점점 흐려짐)
     const tr = (p._trail ??= []); tr.push([a, hx, hy]); if (tr.length > 6) tr.shift();
     if (S.fast) for (let i = 0; i < tr.length - 1; i++) { const [t, x0, y0] = tr[i]; r.fx.line(x0 + Math.cos(t) * 4, y0 + Math.sin(t) * 3.2, x0 + Math.cos(t) * reach, y0 + Math.sin(t) * reach * 0.8, 1, TC, 0.12 + i * 0.08); }
-    if (S.fast && Math.random() < 0.6) part(g, hx + Math.cos(a) * reach, hy + Math.sin(a) * reach * 0.8 + 6, { vx: Math.cos(a + 1.57 * dir) * 40, vy: Math.sin(a + 1.57 * dir) * 40, life: 0.18, c: g.sword.tier ? TC : 0xeafcff, shape: 'px', drag: 0.85 });
+    if (S.fast && Math.random() < 0.6) part(g, hx + Math.cos(a) * reach, hy + Math.sin(a) * reach * 0.8 + 6, { vx: Math.cos(a + 1.57 * dir) * 40, vy: Math.sin(a + 1.57 * dir) * 40, life: 0.18, c: g.sword.tier || LK.el != null ? TC : 0xeafcff, shape: 'px', drag: 0.85 });
     if (p.thrust) { if (k > 0.25) r.fx.band(hx, hy, hx + Math.cos(a) * p.swingReach, hy + Math.sin(a) * p.swingReach * 0.8, 4, 0.5, 0xeafcff, 0.7 * (1 - k)); }
     else if (k > 0.16) {
       // 베기 잔상(스미어): 지나온 호 중 최근 부분만, 속도가 빠를수록 길고 진하게
       const from = lerpA(a, p.swingAng - p.swingArc * dir - WIND * dir, Math.min(1, 0.35 + (1 - k)));
       const al = 1 - Math.max(0, (k - 0.55) / 0.45);
       const cx = S.hx + lx - Math.cos(a) * 4, cy = S.hy + ly - Math.sin(a) * 3, R0 = reach + 3;
-      if (g.sword.tier >= 2) smear(r.fx, cx, cy, R0 + 1, from, a, 3 + g.sword.tier * 0.6, TC, 0.45 * al);
-      smear(r.fx, cx, cy, R0 - 2, from, a, 4, p.buffT > 0 || g.sword.tier < 2 ? (p.buffT > 0 ? 0xffe06a : 0xeafcff) : 0xffffff, 0.7 * al);
+      if (g.sword.tier >= 2 || LK.el != null) smear(r.fx, cx, cy, R0 + 1, from, a, 3 + g.sword.tier * 0.6 + LK.n * 0.4, TC, 0.45 * al);
+      smear(r.fx, cx, cy, R0 - 2, from, a, 4, p.buffT > 0 ? 0xffe06a : LK.core ?? (g.sword.tier < 2 ? 0xeafcff : 0xffffff), 0.7 * al);
     }
   } else p._trail = null;
   if (p.parryWin > 0) { r.fx.style({ blend: 'add', lit: false, gain: 1, z: 0 }); r.fx.ring(p.x, p.y - 6, 14, 1, 0xffffff, p.parryWin / p.parryMax * 0.55); }
@@ -334,7 +348,7 @@ export function drawProjs(r, g) {
       trail(g, b.elem, b.x, b.y, 2, b.r * 0.6);
     } else if (b.kind === 'swave') {
       // 강화한 검이 날리는 검기: 검 색 초승달
-      const T = TIERS[b.tier].game, c = T.trail, k = Math.max(0, b.life / 0.42);
+      const c = b.elem != null ? ELEMS[b.elem].ramp[3] : trailOf(g), k = Math.max(0, b.life / 0.42);
       fx.style({ blend: 'add', lit: false, gain: 1.5, z: 0 });
       arcBand(fx, b.x - Math.cos(a) * b.r * 0.6, b.y - 6 - Math.sin(a) * b.r * 0.6, b.r, a - 1.1, a + 1.1, 3, c, 0.8 * Math.min(1, k * 2), 7);
       arcBand(fx, b.x - Math.cos(a) * b.r * 0.6, b.y - 6 - Math.sin(a) * b.r * 0.6, b.r, a - 0.7, a + 0.7, 1.5, 0xffffff, 0.9 * Math.min(1, k * 2), 5);
@@ -398,8 +412,11 @@ export function drawFx(r, g) {
       case 'chain': for (let i = 1; i < f.pts.length; i++) { const [x0, y0] = f.pts[i - 1], [x1, y1] = f.pts[i]; fx.band(x0, y0 - 6, x1, y1 - 6, 3 * (1 - k) + 1, 1, E[3], 1 - k); } break;
       case 'aura': fx.ring(f.x, f.y - 6, 9 + Math.sin(f.t * 12) * 1.5, 1, E[3], 0.6); if (Math.random() < 0.5) trail(g, f.elem, f.x, f.y - 2, 1, 6); break;
       case 'bolt': { let x = f.x, y = f.y - 6; const n = 5; for (let i = 1; i <= n; i++) { const t = i / n, nx = f.x + (f.x2 - f.x) * t + (i < n ? (Math.random() - 0.5) * 8 : 0), ny = f.y - 6 + (f.y2 - f.y) * t + (i < n ? (Math.random() - 0.5) * 8 : 0); fx.line(x, y, nx, ny, 1, E[4], 1 - k); x = nx; y = ny; } break; }
-      case 'shadow': { const c = TIERS[f.tier].game.trail; fx.band(f.x, f.y - 6, f.x2, f.y2 - 6, 3 * (1 - k) + 0.5, 0.5, c, 0.9 * (1 - k)); fx.band(f.x2 - (f.y2 - f.y) * 0.15, f.y2 - 10, f.x2 + (f.y2 - f.y) * 0.15, f.y2 - 2, 2, 2, 0xffffff, 1 - k); break; }
-      case 'counter': { const c = TIERS[f.tier].game.glow || 0xffffff; fx.ring(f.x, f.y - 6, 10 + k * 36, 3 * (1 - k) + 1, c, 1 - k); arcBand(fx, f.x, f.y - 6, 20 + k * 22, f.t * 20, f.t * 20 + 4, 3, 0xffffff, 0.8 * (1 - k));
+      case 'shadow': { const c = trailOf(g); fx.band(f.x, f.y - 6, f.x2, f.y2 - 6, 3 * (1 - k) + 0.5, 0.5, c, 0.9 * (1 - k)); fx.band(f.x2 - (f.y2 - f.y) * 0.15, f.y2 - 10, f.x2 + (f.y2 - f.y) * 0.15, f.y2 - 2, 2, 2, 0xffffff, 1 - k); break; }
+      case 'ruin': { if (!f.puffed) { f.puffed = true; for (let i = 0; i < 10; i++) { const a = Math.random() * TAU; part(g, f.x, f.y, { vx: Math.cos(a) * 50, vy: Math.sin(a) * 50 - 10, life: 0.6, c: 0x2a0e3a, shape: 'smoke', s: 3, drag: 0.92 }); } }
+        fx.ring(f.x, f.y - 6, 6 + k * 30, 2 * (1 - k) + 1, 0xc040ff, 1 - k); fx.glow(f.x, f.y - 6, 10 * (1 - k) + 4, 0xa040ff, 0.6 * (1 - k));
+        r.addLight({ x: f.x, y: f.y - 6, color: hexToLinear(0xa040ff), intensity: 1.2 * (1 - k), radius: 50, kind: 'glow', gi: 0 }); break; }
+      case 'counter': { const c = swordLook(g).glow || 0xffffff; fx.ring(f.x, f.y - 6, 10 + k * 36, 3 * (1 - k) + 1, c, 1 - k); arcBand(fx, f.x, f.y - 6, 20 + k * 22, f.t * 20, f.t * 20 + 4, 3, 0xffffff, 0.8 * (1 - k));
         r.addLight({ x: f.x, y: f.y - 6, color: hexToLinear(c), intensity: 1.6 * (1 - k), radius: 70, kind: 'glow', gi: 0 }); break; }
       case 'bossdie': fx.ring(f.x, f.y - 10, k * 140, 3, f.ramp ? f.ramp[3] : 0xffffff, 1 - k); fx.star(f.x, f.y - 10, 20 * (1 - k), 0xffffff, 1 - k, 1);
         r.addLight({ x: f.x, y: f.y - 10, color: hexToLinear(0xffffff), intensity: 3 * (1 - k), radius: 160, kind: 'glow', gi: 0 }); break;
