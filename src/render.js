@@ -4,11 +4,12 @@ import {
   bakeScene, Z, rampFrom, buildPalette, registerPalette, hexToLinear,
   shapeRect, shapeBlob, formFlat, formRelief, patternOf, paintSurface, font, scaleFont, FONT_BOLD, FONT_UI,
 } from '../engine/pixelcore.js';
-import { ELEMS, ARCHS } from './data.js?v=mxdef2mb';
-import { SPRITES, drawSprite, spritePixels } from './sprites.js?v=mxdef2mb';
-import { drawParts, trail, part, elemBurst } from './pfx.js?v=mxdef2mb';
-import { W, H, ARENA } from './sim.js?v=mxdef2mb';
-import { FORMS, DYES, dyeOf } from './forge.js?v=mxdef2mb';
+import { ELEMS, ARCHS } from './data.js?v=mxdlann0';
+import { SPRITES, drawSprite, spritePixels } from './sprites.js?v=mxdlann0';
+import { drawParts, trail, part, elemBurst } from './pfx.js?v=mxdlann0';
+import { W, H, ARENA } from './sim.js?v=mxdlann0';
+import { FORMS, DYES, dyeOf } from './forge.js?v=mxdlann0';
+import { drawSkillProj, drawSkillFx, drawSkillUI } from './skillfx.js?v=mxdlann0';
 
 const TAU = Math.PI * 2;
 
@@ -367,6 +368,7 @@ export function drawProjs(r, g) {
   const fx = r.fx;
   for (const b of g.projs) {
     const a = Math.atan2(b.vy, b.vx);
+    if (!b.hostile && drawSkillProj(r, g, b)) continue;
     if (b.kind === 'crescent') {
       const E = ELEMS[b.elem].ramp;
       fx.style({ blend: 'add', lit: false, gain: 1.5, z: 0 });
@@ -411,8 +413,10 @@ function weather(g) {
 export function drawFx(r, g) {
   const fx = r.fx;
   weather(g);
+  drawSkillUI(r, g);
   for (const f of g.fx) {
     if (f.t < 0) continue;
+    if (drawSkillFx(r, g, f)) continue;
     const k = f.t / f.life, E = f.elem != null ? ELEMS[f.elem].ramp : RAMP.white;
     fx.style({ blend: 'add', lit: false, gain: 1.4, z: 0 });
     switch (f.kind) {
@@ -421,22 +425,9 @@ export function drawFx(r, g) {
         r.addLight({ x: f.x, y: f.y - 6, color: hexToLinear(0xfff4c6), intensity: 2 * (1 - k), radius: 90, kind: 'glow', gi: 0 }); break;
       case 'deflect': fx.ring(f.x, f.y - 6, 3 + k * 12, 1, 0x9ae6ff, 1 - k); break;
       case 'spawn': fx.ring(f.x, f.y, (f.big ? 16 : 8) * (1 - k) + 2, 1, 0xff5060, 0.8); fx.glow(f.x, f.y, f.big ? 14 : 8, 0xa01e3a, 0.5 * (1 - k)); break;
-      case 'spin': for (let i = 0; i < 2; i++) { const a = f.t * 26 + i * 3.1 + 2.4; trail(g, f.elem, f.x + Math.cos(a) * f.rad, f.y + Math.sin(a) * f.rad, 1, 2); }
-        for (let i = 0; i < 3; i++) arcBand(fx, f.x, f.y - 6, f.rad * (0.6 + i * 0.2), f.t * 26 + i * 2, f.t * 26 + i * 2 + 2.4, 3, E[2 + (i % 3)], 0.75 * (1 - k * 0.5));
-        r.addLight({ x: f.x, y: f.y - 6, color: hexToLinear(E[3]), intensity: 1.4, radius: f.rad * 1.6, kind: 'glow', gi: 0 }); break;
       case 'line': fx.band(f.x, f.y - 6, f.x2, f.y2 - 6, f.w * (1 - k) + 1, f.w * (1 - k) + 1, E[3], 0.9 * (1 - k)); fx.band(f.x, f.y - 6, f.x2, f.y2 - 6, 1, 1, E[4], 1 - k); break;
-      case 'pillar': {
-        const drop = Math.min(1, f.t / f.hitAt), sx = f.x, sy = f.y - 6;
-        if (drop < 1) { const top = sy - 60 * (1 - drop); if (Math.random() < 0.6) trail(g, f.elem, sx, top + 6, 1, 1); fx.band(sx, top - 14, sx, top, 1, f.small ? 2 : 3, E[4], 0.95); fx.ring(sx, f.y, f.rad * drop, 1, E[2], 0.5); }
-        else { const q = (f.t - f.hitAt) / (f.life - f.hitAt); fx.glow(sx, f.y, f.rad * 1.4, E[3], 0.8 * (1 - q)); fx.ring(sx, f.y, f.rad * (1 + q), 2, E[4], 1 - q); fx.band(sx, sy - 12, sx, f.y, 3, 1, E[4], 1 - q);
-          r.addLight({ x: sx, y: f.y, color: hexToLinear(E[3]), intensity: 1.6 * (1 - q), radius: f.small ? 30 : 50, kind: 'glow', gi: 0 }); }
-        break;
-      }
       case 'shield': { const a = 1 - Math.max(0, k - 0.85) / 0.15; if (Math.random() < 0.4) { const t = Math.random() * TAU; trail(g, f.elem, f.x + Math.cos(t) * 13, f.y + Math.sin(t) * 9, 1, 1); } for (let i = 0; i < 6; i++) { const t = f.t * 3 + (i / 6) * TAU; fx.band(f.x + Math.cos(t) * 13, f.y - 6 + Math.sin(t) * 9, f.x + Math.cos(t + 0.9) * 13, f.y - 6 + Math.sin(t + 0.9) * 9, 2, 2, E[3], 0.7 * a); }
         r.addLight({ x: f.x, y: f.y - 6, color: hexToLinear(E[3]), intensity: 0.8, radius: 40, kind: 'glow', gi: 0 }); break; }
-      case 'orbit': for (let i = 0; i < f.n; i++) { const a = f.t * 7 + (i / f.n) * TAU, sx = f.x + Math.cos(a) * f.rad, sy = f.y - 6 + Math.sin(a) * f.rad * 0.8; if (Math.random() < 0.5) trail(g, f.elem, sx, sy + 6, 1, 1);
-        fx.band(sx, sy, sx + Math.cos(a + 1.57) * 8, sy + Math.sin(a + 1.57) * 8, 2, 0.5, E[4], 0.95); fx.glow(sx, sy, 5, E[2], 0.5); }
-        r.addLight({ x: f.x, y: f.y - 6, color: hexToLinear(E[3]), intensity: 0.8, radius: f.rad * 2, kind: 'glow', gi: 0 }); break;
       case 'chain': for (let i = 1; i < f.pts.length; i++) { const [x0, y0] = f.pts[i - 1], [x1, y1] = f.pts[i]; fx.band(x0, y0 - 6, x1, y1 - 6, 3 * (1 - k) + 1, 1, E[3], 1 - k); } break;
       case 'aura': fx.ring(f.x, f.y - 6, 9 + Math.sin(f.t * 12) * 1.5, 1, E[3], 0.6); if (Math.random() < 0.5) trail(g, f.elem, f.x, f.y - 2, 1, 6); break;
       case 'bolt': { let x = f.x, y = f.y - 6; const n = 5; for (let i = 1; i <= n; i++) { const t = i / n, nx = f.x + (f.x2 - f.x) * t + (i < n ? (Math.random() - 0.5) * 8 : 0), ny = f.y - 6 + (f.y2 - f.y) * t + (i < n ? (Math.random() - 0.5) * 8 : 0); fx.line(x, y, nx, ny, 1, E[4], 1 - k); x = nx; y = ny; } break; }

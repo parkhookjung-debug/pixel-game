@@ -1,8 +1,8 @@
 // hud.js — 한국어가 필요한 화면(HUD, 메뉴, 스킬 카드, 히든 스킬 이름)은 DOM으로 그린다.
 // pixelcore의 비트맵 폰트는 ASCII만 있어서, 게임 화면 위 숫자·영문 알림만 캔버스에 그린다.
-import { SKILLS, ELEMS, ARCHS, genHidden, C100_5 } from './data.js?v=mxdef2mb';
-import { STAGES } from './sim.js?v=mxdef2mb';
-import { FORMS, PATHS, DYES, HIDDEN_SWORDS, hiddenSword, MAX_LV, tierOf, formOf, costOf, rateOf, bonusOf, swordStats, enhance, saveForge, paintSword } from './forge.js?v=mxdef2mb';
+import { SKILLS, ELEMS, ARCHS, genHidden, C100_5 } from './data.js?v=mxdlann0';
+import { STAGES } from './sim.js?v=mxdlann0';
+import { FORMS, PATHS, DYES, HIDDEN_SWORDS, hiddenSword, MAX_LV, tierOf, formOf, costOf, rateOf, bonusOf, swordStats, enhance, saveForge, paintSword } from './forge.js?v=mxdlann0';
 
 const $ = (sel) => document.querySelector(sel);
 const hex = (c) => '#' + c.toString(16).padStart(6, '0');
@@ -17,13 +17,14 @@ export function createHud(g, actions) {
   let mode = 'title', bannerT = 0, pendingCard = null;
 
   // 슬롯 5칸
-  slots.innerHTML = [0, 1, 2, 3, 4].map((i) => `<div class="slot" id="slot${i}"><b>${i + 1}</b><span class="nm"></span><i class="cd"></i></div>`).join('');
+  slots.innerHTML = [0, 1, 2, 3, 4].map((i) => `<div class="slot" id="slot${i}"><b>${i + 1}</b><em class="hw"></em><span class="nm"></span><i class="cd"></i></div>`).join('');
 
   function cardHtml(s, i) {
     const E = ELEMS[s.elem];
     return `<button class="card" data-i="${i}" style="--c:${hex(E.ramp[2])};--c2:${hex(E.ramp[4])}">
       <div class="cname">${esc(s.name)}</div>
       <div class="ctag">${esc(ARCHS[s.arch].name)} · ${esc(E.kr)} · 재사용 ${s.cd}초</div>
+      <div class="chow"><b>${esc(s.how)}</b> ${esc(s.howDesc)}</div>
       <div class="cdesc">${esc(s.desc)}</div><div class="cdesc e">${esc(s.edesc)}</div></button>`;
   }
   function show(html, cls = '') { menu.className = 'on ' + cls; menu.innerHTML = html; }
@@ -113,6 +114,7 @@ export function createHud(g, actions) {
       <tr><td>대시</td><td>Space / Shift (잠깐 무적)</td></tr>
       <tr><td>몰려오는 적</td><td>작은 도깨비 떼는 닿기만 해도 아프다 — 베어 넘기거나 대시로 빠져나간다. 정해진 시간을 버티면 보스가 온다</td></tr>
       <tr><td>스킬</td><td>1 ~ 5 — 슬롯은 스테이지를 진행하며 열린다 (1장 중간보스·최종보스, 2장 중간보스·최종보스)</td></tr>
+      <tr><td>발동 방식</td><td>스킬마다 다르다: <b>모으기</b> 누르고 있다 놓기 · <b>유지</b> 누르는 동안 · <b>연속</b> 다시 눌러 이어 가기 · <b>표식</b> 찍고 다시 눌러 터뜨리기 · <b>조준</b> 누른 채 거리 정하기 · <b>설치</b> 밟으면 터지는 검인 · <b>사출</b> 다시 눌러 날리기 · <b>반격</b> 막은 만큼 터짐</td></tr>
       <tr><td>히든 스킬</td><td>R — 스킬 5개가 모이면 그 조합만의 풀스크린 히든 스킬이 열린다. 게이지 100에서 발동</td></tr>
       <tr><td>일시정지</td><td>Esc</td></tr></table>
       <div class="btns"><button id="bBack">돌아가기</button></div></div>`, 'dark');
@@ -266,8 +268,9 @@ export function createHud(g, actions) {
       if (el.dataset.k !== key) {
         el.dataset.k = key; el.classList.toggle('locked', locked);
         el.querySelector('.nm').textContent = locked ? '잠김' : s ? s.name : '빈 슬롯';
+        el.querySelector('.hw').textContent = s && !locked ? s.how : '';
         el.style.setProperty('--c', s ? hex(s.color) : '#555');
-        el.title = s ? `${s.desc} ${s.edesc}` : '';
+        el.title = s ? `[${s.how}] ${s.howDesc}\n${s.desc} ${s.edesc}` : '';
       }
       el.querySelector('.cd').style.height = s && p.cds[i] > 0 ? `${(p.cds[i] / s.cd) * 100}%` : '0%';
     }
