@@ -1,0 +1,92 @@
+// main.js — pixelcore 앱 하나, 장면 하나. 입력 → sim → 그리기.
+import { createApp, registerSynthAlias } from '../engine/pixelcore.js';
+import { createSim, W, H } from './sim.js';
+import { bakeStage, envFor, rampForEnemy, drawPlayer, drawEnemy, drawProjs, drawFx, drawHidden, drawWorldText } from './render.js';
+import { createHud } from './hud.js';
+
+const KEYS = {
+  ArrowLeft: ['left'], KeyA: ['left'], ArrowRight: ['right'], KeyD: ['right'], ArrowUp: ['up'], KeyW: ['up'], ArrowDown: ['down'], KeyS: ['down'],
+  KeyJ: ['attack'], Space: ['dash'], ShiftLeft: ['dash'], ShiftRight: ['dash'], KeyK: ['dash'],
+  Digit1: ['s1'], Digit2: ['s2'], Digit3: ['s3'], Digit4: ['s4'], Digit5: ['s5'], KeyR: ['hidden'], Escape: ['pause'], KeyP: ['pause'],
+};
+const ACTIONS = ['left', 'right', 'up', 'down', 'attack', 'dash', 's1', 's2', 's3', 's4', 's5', 'hidden', 'pause'];
+
+registerSynthAlias('sword_parry', 'pickup', 1.8);
+registerSynthAlias('sword_deflect', 'blip', 1.5);
+registerSynthAlias('skill_cast', 'ignite', 1.1);
+registerSynthAlias('hidden_burst', 'explosion', 0.7);
+
+let app = null, hud = null, bakedStage = 0;
+const SOUND = { swing: ['whoosh', 0.35], hit: ['hit', 0.45], parry: ['sword_parry', 1], deflect: ['sword_deflect', 0.8], hurt: ['hurt', 0.8], kill: ['land', 0.5], dash: ['dash', 0.5],
+  skill: ['skill_cast', 0.6], hidden: ['hidden_burst', 1], hiddenTick: ['hit', 0.7], hiddenEnd: ['explosion', 1], groggy: ['growl', 0.8], offer: ['pickup', 0.6], shoot: ['blip', 0.15] };
+let lastHit = 0;
+function sound(name, d) {
+  const s = SOUND[name]; if (!s || !app?.audio) return;
+  if (name === 'hit' || name === 'swing') { const now = performance.now(); if (now - lastHit < 45) return; lastHit = now; }
+  try { app.audio.play(s[0], { gain: s[1], pitch: name === 'swing' && d ? 0.8 : 0.9 + Math.random() * 0.2 }); } catch { /* 소리 없음 */ }
+}
+
+const g = createSim({
+  dress(e) { e.ramp = rampForEnemy(e); },
+  event(name, d) { sound(name, d); hud?.onEvent(name, d); },
+});
+
+function rebake(stage) {
+  if (!app || bakedStage === stage) return;
+  bakedStage = stage;
+  app.setLayers(bakeStage(stage));
+  app.renderer.setEnvironment(envFor(stage));
+}
+
+const scene = {
+  camera: { x: 0, y: 0, shakeX: 0, shakeY: 0 },
+  enter(a) { app = a; app.renderer.preloadPalette('sword'); bakedStage = 0; rebake(1); },
+  update(dt) {
+    const I = app.input, P = I.pointer;
+    if (I.pressed('pause') && hud) { if (hud.mode === 'pause') hud.resume(); else if (g.lab && hud.mode === 'play') { quit(); hud.title(); } else hud.pause(); }
+    if (g.paused || hud?.mode !== 'play') { g.update(dt * 0, NOINPUT); return; }
+    const aim = P && P.x >= 0 && P.inside !== false ? [P.x, P.y] : null;
+    g.update(dt, {
+      left: I.down('left'), right: I.down('right'), up: I.down('up'), down: I.down('down'), aim,
+      attackPressed: I.pressed('attack') || !!P?.pressed, attackHeld: I.down('attack') || !!P?.down,
+      dashPressed: I.pressed('dash'), hiddenPressed: I.pressed('hidden'),
+      skill: [I.pressed('s1'), I.pressed('s2'), I.pressed('s3'), I.pressed('s4'), I.pressed('s5')],
+    });
+    rebake(g.stage);
+    const s = g.shake; this.camera.shakeX = s > 0 ? Math.round((Math.random() - 0.5) * s) : 0; this.camera.shakeY = s > 0 ? Math.round((Math.random() - 0.5) * s) : 0;
+  },
+  render(r) {
+    if (hud?.mode === 'title' || !g.player) return;
+    const list = [...g.enemies.filter((e) => !e.dead), g.player].sort((a, b) => a.y - b.y);
+    for (const e of list) if (e === g.player) drawPlayer(r, g); else drawEnemy(r, g, e);
+    drawProjs(r, g);
+    drawFx(r, g);
+    drawHidden(r, g);
+  },
+  drawUi(ui) {
+    if (hud?.mode !== 'title') drawWorldText(ui, g);
+  },
+  inspect() { const p = g.player; return { state: g.state, stage: g.stage, phase: g.phase, hp: Math.round(p.hp), combo: p.combo, enemies: g.enemies.length, hidden: g.hiddenSpec?.name ?? null, mode: hud?.mode }; },
+  boxes() { const p = g.player; return [{ name: 'hero', x: p.x - 6, y: p.y - 18, w: 12, h: 18 }]; },
+};
+const NOINPUT = { skill: [] };
+
+function quit() { g.state = 'idle'; g.enemies = []; g.projs = []; g.fx = []; g.parts = []; g.floats = []; g.hidden = null; g.lab = false; rebake(1); }
+
+const canvas = document.getElementById('view');
+app = await createApp({
+  canvas, width: W, height: H, seed: 7, scenes: { game: scene }, initial: 'game',
+  input: { actions: ACTIONS, keys: KEYS, padButtons: {} },
+  audio: { manifest: {}, storageKey: 'oneSword.audio' },
+});
+hud = createHud(g, {
+  start() { g.startRun(); rebake(1); },
+  lab(ids) { g.startLab(ids); rebake(1); },
+  quit, sound,
+});
+let lastT = performance.now();
+(function hudLoop(t) { hud.sync(Math.min(0.1, (t - lastT) / 1000)); lastT = t; requestAnimationFrame(hudLoop); })(lastT);
+hud.title();
+app.start();
+canvas.focus();
+globalThis.__game = g;

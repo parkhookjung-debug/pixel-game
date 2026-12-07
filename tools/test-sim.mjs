@@ -1,0 +1,21 @@
+// node tools/test-sim.mjs — 봇이 한 판을 끝까지 돌려 진행·해금·히든 발동이 막히지 않는지 본다
+import { createSim, STAGES } from '../src/sim.js';
+const log = [];
+let offer = null;
+const g = createSim({ dress(e) { e.ramp = [0x111111, 0x333333, 0x777777, 0xaaaaaa, 0xffffff]; }, event(n, d) { if (n === 'offer') offer = d; if (['stage', 'victory', 'dead', 'hiddenUnlocked', 'hidden', 'parry', 'deflect'].includes(n)) log.push(n + (n === 'stage' ? d : '')); } });
+g.startRun();
+let t = 0, hiddenCasts = 0;
+const counts = {};
+while (t < 60 * 60 * 25 && g.state !== 'victory' && g.state !== 'dead') {
+  if (offer) { const o = offer; offer = null; g.choose(o.cards[0], o.full ? Math.floor(Math.random() * 5) : undefined); }
+  const p = g.player; p.hp = Math.max(p.hp, 60); // 봇은 피하지 않으니 체력을 받쳐 준다
+  const e = g.nearest(p.x, p.y);
+  const I = { skill: [0, 1, 2, 3, 4].map(() => Math.random() < 0.02), aim: e ? [e.x, e.y] : null, attackPressed: Math.random() < 0.3, attackHeld: true, dashPressed: false, hiddenPressed: p.gauge >= 100 };
+  if (e) { const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy); I.right = dx > 10; I.left = dx < -10; I.down = dy > 10; I.up = dy < -10; if (d < 16) I.right = I.left = I.up = I.down = false; }
+  if (I.hiddenPressed && g.hiddenSpec) hiddenCasts++;
+  g.update(1 / 60, I); t++;
+}
+for (const l of log) counts[l] = (counts[l] ?? 0) + 1;
+console.log('state', g.state, 'stage', g.stage, 'phase', g.phase, 'minutes', (t / 3600).toFixed(1), 'kills', g.kills, 'slots', g.player.slots, 'skills', g.player.skills.filter(Boolean).length);
+console.log(counts, 'hidden casts', hiddenCasts, 'hidden', g.hiddenSpec?.name);
+if (g.state !== 'victory') process.exitCode = 1;

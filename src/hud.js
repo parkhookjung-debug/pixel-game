@@ -1,0 +1,181 @@
+// hud.js — 한국어가 필요한 화면(HUD, 메뉴, 스킬 카드, 히든 스킬 이름)은 DOM으로 그린다.
+// pixelcore의 비트맵 폰트는 ASCII만 있어서, 게임 화면 위 숫자·영문 알림만 캔버스에 그린다.
+import { SKILLS, ELEMS, ARCHS, genHidden, C100_5 } from './data.js';
+import { STAGES } from './sim.js';
+
+const $ = (sel) => document.querySelector(sel);
+const hex = (c) => '#' + c.toString(16).padStart(6, '0');
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const STORE = 'oneSword.hidden.v1';
+
+export function loadDex() { try { return JSON.parse(localStorage.getItem(STORE) || '{}'); } catch { return {}; } }
+function saveDex(d) { try { localStorage.setItem(STORE, JSON.stringify(d)); } catch { /* 저장 불가 */ } }
+
+export function createHud(g, actions) {
+  const menu = $('#menu'), slots = $('#slots'), banner = $('#banner'), hiddenTitle = $('#hiddenTitle');
+  let mode = 'title', bannerT = 0, pendingCard = null;
+
+  // 슬롯 5칸
+  slots.innerHTML = [0, 1, 2, 3, 4].map((i) => `<div class="slot" id="slot${i}"><b>${i + 1}</b><span class="nm"></span><i class="cd"></i></div>`).join('');
+
+  function cardHtml(s, i) {
+    const E = ELEMS[s.elem];
+    return `<button class="card" data-i="${i}" style="--c:${hex(E.ramp[2])};--c2:${hex(E.ramp[4])}">
+      <div class="cname">${esc(s.name)}</div>
+      <div class="ctag">${esc(ARCHS[s.arch].name)} · ${esc(E.kr)} · 재사용 ${s.cd}초</div>
+      <div class="cdesc">${esc(s.desc)}</div><div class="cdesc e">${esc(s.edesc)}</div></button>`;
+  }
+  function show(html, cls = '') { menu.className = 'on ' + cls; menu.innerHTML = html; }
+  function hide() { menu.className = ''; menu.innerHTML = ''; }
+
+  function title() {
+    mode = 'title'; const dex = Object.keys(loadDex()).length;
+    show(`<div class="panel title">
+      <h1>검 한 자루</h1><p class="sub">ONE SWORD · 검 한 자루로 세상을 평정하라</p>
+      <div class="btns"><button id="bStart" class="big">출정</button><button id="bLab">히든 스킬 실험실</button><button id="bHelp">조작법</button></div>
+      <p class="dim">발견한 히든 스킬 ${dex.toLocaleString('ko-KR')} / ${C100_5.toLocaleString('ko-KR')}</p>
+      <p class="dim small">렌더링: <a href="https://github.com/xikhar/pixelcore" target="_blank" rel="noopener">pixelcore</a> (WebGL2, MIT)</p></div>`, 'dark');
+    $('#bStart').onclick = () => { hide(); mode = 'play'; actions.start(); };
+    $('#bLab').onclick = () => lab();
+    $('#bHelp').onclick = () => help(title);
+  }
+  function help(back) {
+    show(`<div class="panel help"><h2>조작법</h2>
+      <table>
+      <tr><td>이동</td><td>WASD / 방향키</td></tr>
+      <tr><td>평타</td><td>마우스 왼쪽 / J — 누를수록, 꾹 누르면 끝없이 연타. 마우스 쪽으로 벤다</td></tr>
+      <tr><td>패링</td><td>적 머리 위에 <b class="w">흰 별(!)</b>이 뜨는 순간 평타를 <b>새로</b> 누르면 근접 공격을 패링: 적의 공격(연속기 전체)이 끊긴다</td></tr>
+      <tr><td>튕겨내기</td><td>날아오는 화살·마탄에 맞춰 평타를 누르면 쏜 적에게 되돌려 보낸다. 대신 <b>내 연타가 끊긴다</b></td></tr>
+      <tr><td>보스 그로기</td><td>보스를 3번 패링하면 그로기: 받는 피해 2배</td></tr>
+      <tr><td>대시</td><td>Space / Shift (잠깐 무적)</td></tr>
+      <tr><td>스킬</td><td>1 ~ 5 — 슬롯은 스테이지를 진행하며 열린다 (1장 중간보스·최종보스, 2장 중간보스·최종보스)</td></tr>
+      <tr><td>히든 스킬</td><td>R — 스킬 5개가 모이면 그 조합만의 풀스크린 히든 스킬이 열린다. 게이지 100에서 발동</td></tr>
+      <tr><td>일시정지</td><td>Esc</td></tr></table>
+      <div class="btns"><button id="bBack">돌아가기</button></div></div>`, 'dark');
+    $('#bBack').onclick = back;
+  }
+  function lab(ids) {
+    mode = 'lab';
+    ids = ids ?? pick5();
+    const h = genHidden(ids);
+    show(`<div class="panel lab"><h2>히든 스킬 실험실</h2>
+      <p class="dim">무작위 스킬 5개 조합과 그 조합의 히든 스킬. 허수아비로 패링·튕겨내기도 연습할 수 있다.</p>
+      <div class="chips">${ids.map((i) => { const s = SKILLS[i]; return `<span class="chip" style="--c:${hex(s.color)}">${esc(s.name)}</span>`; }).join('')}</div>
+      ${hiddenCard(h)}
+      <div class="btns"><button id="bTry" class="big">실험실 입장</button><button id="bRe">다시 뽑기</button><button id="bBack">돌아가기</button></div></div>`, 'dark');
+    $('#bTry').onclick = () => { hide(); mode = 'play'; actions.lab(ids); };
+    $('#bRe').onclick = () => lab();
+    $('#bBack').onclick = title;
+  }
+  function pick5() { const s = new Set(); while (s.size < 5) s.add(Math.floor(Math.random() * 100)); return [...s]; }
+  function hiddenCard(h) {
+    const cols = h.elems.map((e) => hex(ELEMS[e].ramp[2]));
+    return `<div class="hcard" style="--g:linear-gradient(90deg,${cols.join(',')}${cols.length === 1 ? ',' + cols[0] : ''})">
+      <div class="hform">${esc(h.form)} · #${h.code}</div><div class="hname">${esc(h.name)}</div>
+      <div class="cdesc">${esc(h.blurb)}</div><div class="cdesc">위력 ${h.power} · 레이어 ${h.layers.length}겹</div></div>`;
+  }
+
+  function offer(o) {
+    mode = 'pick'; pendingCard = null;
+    const p = g.player, head = o.slots > p.skills.filter(Boolean).length ? `스킬 슬롯 ${o.slots}/5 해금!` : '보상';
+    const cards = o.cards.map(cardHtml).join('') + (o.full ? `<button class="card heal" data-i="heal"><div class="cname">회복</div><div class="ctag">스킬을 바꾸지 않는다</div><div class="cdesc">체력 50% 회복</div></button>` : '');
+    show(`<div class="panel pick"><h2>${head}</h2><p class="dim">${o.full ? '하나를 골라 기존 스킬과 바꾸거나, 회복을 고른다' : '하나를 고른다 — 매 판 선택지가 바뀐다'}</p>
+      <div class="cards">${cards}</div><div id="replace"></div></div>`);
+    menu.querySelectorAll('.card').forEach((b) => b.onclick = () => {
+      const i = b.dataset.i;
+      if (i === 'heal') { finish('heal'); return; }
+      const card = o.cards[+i];
+      if (!o.full) { finish(card); return; }
+      pendingCard = card;
+      menu.querySelectorAll('.card').forEach((x) => x.classList.toggle('sel', x === b));
+      const prev = genHidden(p.skills.map((s) => s.id));
+      $('#replace').innerHTML = `<p>바꿀 슬롯을 고른다</p><div class="rep">${p.skills.map((s, k) => {
+        const ids = p.skills.map((q) => q.id); ids[k] = card.id; const nh = genHidden(ids);
+        return `<button class="rslot" data-k="${k}"><b>${k + 1}</b> ${esc(s.name)}<small>→ 히든: ${esc(nh.name)}</small></button>`;
+      }).join('')}</div><p class="dim small">지금 히든: ${esc(prev?.name ?? '-')}</p>`;
+      menu.querySelectorAll('.rslot').forEach((r) => r.onclick = () => finish(pendingCard, +r.dataset.k));
+    });
+    actions.sound('offer');
+  }
+  function finish(card, slot) { hide(); mode = 'play'; g.choose(card, slot); }
+
+  function pause() {
+    if (mode !== 'play') return false;
+    mode = 'pause'; g.paused = true;
+    const p = g.player;
+    show(`<div class="panel"><h2>일시정지</h2>
+      <div class="chips">${p.skills.filter(Boolean).map((s) => `<span class="chip" style="--c:${hex(s.color)}" title="${esc(s.desc + ' ' + s.edesc)}">${esc(s.name)}</span>`).join('') || '<span class="dim">스킬 없음</span>'}</div>
+      ${g.hiddenSpec ? hiddenCard(g.hiddenSpec) : '<p class="dim">스킬 5개를 모으면 히든 스킬이 열린다</p>'}
+      <div class="btns"><button id="bRes" class="big">계속</button><button id="bHelp">조작법</button><button id="bQuit">타이틀로</button></div></div>`);
+    $('#bRes').onclick = resume; $('#bHelp').onclick = () => { help(() => { mode = 'play'; pause(); }); mode = 'pause'; };
+    $('#bQuit').onclick = () => { g.paused = false; actions.quit(); title(); };
+    return true;
+  }
+  function resume() { hide(); mode = 'play'; g.paused = false; }
+  function end(win) {
+    mode = 'end'; const p = g.player;
+    show(`<div class="panel ${win ? 'win' : ''}"><h2>${win ? '천하 평정' : '쓰러졌다'}</h2>
+      <p class="sub">${win ? '검 한 자루로 다섯 땅을 모두 평정했다.' : `${g.stage}장 · ${esc(STAGES[g.stage - 1].name)}에서`}</p>
+      <table class="stats"><tr><td>처치</td><td>${g.kills}</td></tr><tr><td>최대 연타</td><td>${p.maxCombo}</td></tr></table>
+      ${g.hiddenSpec ? hiddenCard(g.hiddenSpec) : ''}
+      <div class="btns"><button id="bAgain" class="big">다시 출정</button><button id="bTitle">타이틀로</button></div></div>`, 'dark');
+    $('#bAgain').onclick = () => { hide(); mode = 'play'; actions.start(); };
+    $('#bTitle').onclick = () => { actions.quit(); title(); };
+  }
+
+  function showBanner(title, sub, boss) {
+    banner.innerHTML = `<div class="bt ${boss ? 'boss' : ''}">${esc(title)}</div>${sub ? `<div class="bs">${esc(sub)}</div>` : ''}`;
+    banner.className = 'on'; bannerT = 2.2;
+  }
+  function onEvent(name, d) {
+    if (name === 'banner') showBanner(d.title, d.sub, d.boss);
+    else if (name === 'stage') showBanner(`제${d}장 · ${STAGES[d - 1].name}`, d === 1 ? '검 한 자루로 세상을 평정하라' : '다음 땅으로');
+    else if (name === 'offer') offer(d);
+    else if (name === 'dead') setTimeout(() => end(false), 900);
+    else if (name === 'victory') setTimeout(() => end(true), 600);
+    else if (name === 'hiddenUnlocked') {
+      const dex = loadDex(), isNew = !dex[d.seed]; dex[d.seed] = d.name; saveDex(dex);
+      if (!g.lab) showBanner(`히든 스킬 해금${isNew ? ' (신규 발견)' : ''}`, `${d.name} — ${d.form}`);
+    } else if (name === 'hidden') {
+      hiddenTitle.innerHTML = `<div class="hf">${esc(d.form)}</div><div class="hn">${esc(d.name)}</div><div class="hbar"></div>`;
+      hiddenTitle.style.setProperty('--c1', hex(ELEMS[d.domE].ramp[3]));
+      hiddenTitle.style.setProperty('--g', `linear-gradient(90deg,${d.elems.map((e) => hex(ELEMS[e].ramp[3])).join(',')}${d.elems.length === 1 ? ',#ffffff' : ''})`);
+      hiddenTitle.className = 'on'; setTimeout(() => { hiddenTitle.className = 'off'; }, d.duration * 1000 - 300);
+    }
+  }
+
+  // 매 프레임: 체력, 게이지, 슬롯, 보스바
+  let last = '';
+  function sync(dt) {
+    if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) banner.className = ''; }
+    const p = g.player, playing = mode === 'play' || mode === 'pick' || mode === 'pause';
+    document.body.classList.toggle('ingame', playing);
+    if (!playing) return;
+    $('#hpFill').style.width = `${(p.hp / p.maxHp) * 100}%`;
+    $('#hpText').textContent = `${Math.ceil(p.hp)} / ${p.maxHp}`;
+    const hasH = !!g.hiddenSpec;
+    $('#gauge').classList.toggle('ready', hasH && p.gauge >= 100);
+    $('#gauge').classList.toggle('locked', !hasH);
+    $('#gFill').style.width = `${hasH ? p.gauge : 0}%`;
+    $('#gText').textContent = hasH ? (p.gauge >= 100 ? `R · ${g.hiddenSpec.name}` : `히든 ${Math.floor(p.gauge)}%`) : `히든 스킬: 스킬 ${p.skills.filter(Boolean).length}/5`;
+    const st = STAGES[g.stage - 1];
+    $('#stage').textContent = g.lab ? '히든 스킬 실험실 · Esc 나가기' : `제${g.stage}장 ${st.name} · ${{ wave1: '잡병', mid: '중간 보스', wave2: '잔당', boss: '최종 보스', cleared: '정리', intro: '' }[g.phase] ?? ''}`;
+    $('#kills').textContent = g.lab ? '' : `처치 ${g.kills}`;
+    for (let i = 0; i < 5; i++) {
+      const el = $('#slot' + i), s = p.skills[i], locked = i >= p.slots;
+      const key = `${i}:${s?.id}:${locked}`;
+      if (el.dataset.k !== key) {
+        el.dataset.k = key; el.classList.toggle('locked', locked);
+        el.querySelector('.nm').textContent = locked ? '잠김' : s ? s.name : '빈 슬롯';
+        el.style.setProperty('--c', s ? hex(s.color) : '#555');
+        el.title = s ? `${s.desc} ${s.edesc}` : '';
+      }
+      el.querySelector('.cd').style.height = s && p.cds[i] > 0 ? `${(p.cds[i] / s.cd) * 100}%` : '0%';
+    }
+    const b = g.boss && !g.boss.dead ? g.boss : null, bb = $('#boss');
+    bb.classList.toggle('on', !!b);
+    if (b) { $('#bossName').textContent = b.name + (b.groggy > 0 ? ' · 그로기!' : ''); $('#bossFill').style.width = `${Math.max(0, b.hp / b.maxHp) * 100}%`; }
+    void last;
+  }
+  return { title, pause, resume, onEvent, sync, get mode() { return mode; }, set mode(m) { mode = m; } };
+}
