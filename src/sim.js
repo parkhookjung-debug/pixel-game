@@ -1,6 +1,7 @@
 // sim.js — 전투와 스테이지 진행. 그리기와 DOM은 모른다: render.js가 이 상태를 읽어 그리고, hud.js가 메뉴를 띄운다.
 // 1/60초 고정 틱으로만 움직인다 (pixelcore의 app 루프가 update(dt)를 부른다).
-import { SKILLS, ELEMS, ARCHS, genHidden } from './data.js?v=mxd7a3l7';
+import { elemBurst, hitSpark, stepParts } from './pfx.js?v=mxd7ie8j';
+import { SKILLS, ELEMS, ARCHS, genHidden } from './data.js?v=mxd7ie8j';
 
 export const W = 384, H = 216;
 export const ARENA = { x0: 12, y0: 22, x1: W - 12, y1: H - 10 };
@@ -280,8 +281,14 @@ export function createSim(hooks = {}) {
     if (e.dead) return;
     let m = 1; if (e.groggy > 0) m *= 2; if (o.elem === 7 && e.boss) m *= 1.4;
     dmg *= m; e.hp -= dmg; if (!o.dot) e.flash = 0.08;
-    g.floatText(e.x + R(-4, 4), e.y - e.r - 6, String(Math.round(dmg)), o.dot ? 0xc6f064 : o.parry ? 0xffffff : o.elem != null ? ELEMS[o.elem].ramp[3] : 0xffe6c0, 0.5, o.dot);
-    if (!o.dot) { g.burst(e.x, e.y, o.elem != null ? ELEMS[o.elem].ramp[3] : 0xfff0d0, o.melee ? 4 : 6, 80); g.emit('hit', o); }
+    if (o.quiet) e._quiet = (e._quiet ?? 0) + dmg;
+    else g.floatText(e.x + R(-4, 4), e.y - e.r - 6, String(Math.round(dmg + (e._quiet ?? 0))), o.dot ? 0xc6f064 : o.parry ? 0xffffff : o.elem != null ? ELEMS[o.elem].ramp[3] : 0xffe6c0, 0.5, o.dot);
+    if (!o.dot) {
+      const p = g.player, ha = Math.atan2(e.y - p.y, e.x - p.x);
+      if (o.elem != null) elemBurst(g, o.elem, e.x, e.y - 4, o.chained ? 0.5 : 1);
+      else hitSpark(g, e.x - Math.cos(ha) * e.r * 0.6, e.y - 4 - Math.sin(ha) * e.r * 0.6, ha, o.parry || p.thrust);
+      g.emit('hit', o);
+    }
     if (o.kx && !e.boss) { e.kx += o.kx; e.ky += o.ky; }
     if (o.elem != null && !o.dot) applyElem(e, o.elem, dmg, o);
     if (e.type.startsWith('dummy')) { e.hp = e.maxHp; return; }
@@ -322,7 +329,7 @@ export function createSim(hooks = {}) {
     p.cds[i] = sk.cd;
     const E = ELEMS[sk.elem].key, m = E === 'blood' ? 1.4 : 1, rm = E === 'wind' ? 1.3 : 1, el = sk.elem, a0 = p.face;
     if (E === 'blood') p.hp = Math.max(1, p.hp - 3);
-    g.emit('skill', sk);
+    g.emit('skill', sk); elemBurst(g, el, p.x, p.y - 4, 1.3);
     const wave = (a, dmg, r, life = 1.1, sp = 230) => g.projs.push({ x: p.x + Math.cos(a) * 8, y: p.y + Math.sin(a) * 8, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: r * rm, dmg: dmg * m, hostile: false, pierce: true, life, kind: 'crescent', elem: el, a });
     switch (sk.archKey) {
       case 'wave': wave(a0, 32, 10); break;
@@ -364,7 +371,7 @@ export function createSim(hooks = {}) {
         const want = Math.min(f.ticks, Math.floor((f.t / f.life) * f.ticks) + 1);
         while (f.done < want) { f.done++; for (const e of g.enemies) if (!e.dead && hyp(e.x - f.x, e.y - f.y) < f.rad + e.r) g.hitEnemy(e, f.dmg, { elem: f.elem, kx: (e.x - f.x) * 2, ky: (e.y - f.y) * 2 }); }
       } else if (f.kind === 'pillar') {
-        if (!f.done && f.t >= f.hitAt) { f.done = true; g.shake = Math.max(g.shake, f.small ? 1 : 2); for (const e of g.enemies) if (!e.dead && hyp(e.x - f.x, e.y - f.y) < f.rad + e.r) g.hitEnemy(e, f.dmg, { elem: f.elem }); }
+        if (!f.done && f.t >= f.hitAt) { f.done = true; g.shake = Math.max(g.shake, f.small ? 1 : 2); elemBurst(g, f.elem, f.x, f.y, f.small ? 0.5 : 1); for (const e of g.enemies) if (!e.dead && hyp(e.x - f.x, e.y - f.y) < f.rad + e.r) g.hitEnemy(e, f.dmg, { elem: f.elem }); }
       } else if (f.kind === 'orbit') {
         for (let k = 0; k < f.n; k++) {
           const a = f.t * 7 + (k / f.n) * TAU, sx = f.x + Math.cos(a) * f.rad, sy = f.y + Math.sin(a) * f.rad;
@@ -403,7 +410,7 @@ export function createSim(hooks = {}) {
       h.ticks++;
       const last = h.ticks === nTicks, dmg = (h.spec.power / nTicks) * (last ? 3 : 1);
       g.shake = Math.max(g.shake, last ? 8 : 3);
-      for (const e of g.enemies) if (!e.dead) { const el = h.spec.elems[h.ticks % h.spec.elems.length]; g.hitEnemy(e, dmg, { elem: el, chained: true }); }
+      for (const e of g.enemies) if (!e.dead) { const el = h.spec.elems[h.ticks % h.spec.elems.length]; g.hitEnemy(e, dmg, { elem: el, chained: true, quiet: !last }); if (last) e._quiet = 0; }
       g.emit(last ? 'hiddenEnd' : 'hiddenTick', h.ticks);
     }
     if (h.t >= D) { g.hidden = null; g.flash = 0.25; }
@@ -533,9 +540,7 @@ export function createSim(hooks = {}) {
   }
   function tickCosmetic(dt) {
     g.shake = Math.max(0, g.shake - dt * 20); g.flash = Math.max(0, g.flash - dt);
-    for (const q of g.parts) { q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 0.9; q.vy *= 0.9; q.life -= dt; }
-    g.parts = g.parts.filter((q) => q.life > 0);
-    if (g.parts.length > 600) g.parts.splice(0, g.parts.length - 600);
+    stepParts(g, dt);
     for (const f of g.floats) { f.t += dt; f.y -= dt * 18; }
     g.floats = g.floats.filter((f) => f.t < f.life);
   }

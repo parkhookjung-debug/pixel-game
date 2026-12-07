@@ -1,9 +1,9 @@
 // main.js — pixelcore 앱 하나, 장면 하나. 입력 → sim → 그리기.
 import { createApp, registerSynthAlias } from '../engine/pixelcore.js';
-import { createSim, W, H } from './sim.js?v=mxd7a3l7';
-import { bakeStage, envFor, ambFor, rampForEnemy, drawPlayer, drawEnemy, drawProjs, drawFx, drawHidden, drawWorldText, drawWorldText2d } from './render.js?v=mxd7a3l7';
-import { startFallback } from './fallback.js?v=mxd7a3l7';
-import { createHud } from './hud.js?v=mxd7a3l7';
+import { createSim, W, H } from './sim.js?v=mxd7ie8j';
+import { bakeStage, envFor, ambFor, rampForEnemy, drawPlayer, drawEnemy, drawProjs, drawFx, drawHidden, drawWorldText, drawWorldText2d, disintegrate } from './render.js?v=mxd7ie8j';
+import { startFallback } from './fallback.js?v=mxd7ie8j';
+import { createHud } from './hud.js?v=mxd7ie8j';
 
 const KEYS = {
   ArrowLeft: ['left'], KeyA: ['left'], ArrowRight: ['right'], KeyD: ['right'], ArrowUp: ['up'], KeyW: ['up'], ArrowDown: ['down'], KeyS: ['down'],
@@ -29,7 +29,7 @@ function sound(name, d) {
 
 const g = createSim({
   dress(e) { e.ramp = rampForEnemy(e); },
-  event(name, d) { sound(name, d); hud?.onEvent(name, d); },
+  event(name, d) { sound(name, d); hud?.onEvent(name, d); if (name === 'kill') disintegrate(g, d); },
 });
 
 function rebake(stage) {

@@ -4,8 +4,10 @@ import {
   bakeScene, Z, rampFrom, buildPalette, registerPalette, hexToLinear,
   shapeRect, shapeBlob, formFlat, formRelief, patternOf, paintSurface, font, scaleFont, FONT_BOLD, FONT_UI,
 } from '../engine/pixelcore.js';
-import { ELEMS, ARCHS } from './data.js?v=mxd7a3l7';
-import { W, H, ARENA } from './sim.js?v=mxd7a3l7';
+import { ELEMS, ARCHS } from './data.js?v=mxd7ie8j';
+import { SPRITES, drawSprite, spritePixels } from './sprites.js?v=mxd7ie8j';
+import { drawParts, trail, part, elemBurst } from './pfx.js?v=mxd7ie8j';
+import { W, H, ARENA } from './sim.js?v=mxd7ie8j';
 
 const TAU = Math.PI * 2;
 
@@ -29,6 +31,8 @@ export const RAMP = {
     rampFrom([0x2a0610, 0x8a1030, 0xff4a6a], 4),
   ],
   ink: [0x06060c, 0x14141e, 0x2a2a36],
+  gold: rampFrom([0x5a3a10, 0xd0a040, 0xffe6a0], 3),
+  leather: rampFrom([0x2a1a0c, 0x6a4a2a], 2),
   white: rampFrom([0x60646e, 0xc0c4cc, 0xffffff], 4),
 };
 /** 스테이지 바닥: 어두움 → 밝음 */
@@ -48,7 +52,7 @@ const MOODS = [
   { amb: [0.3, 0.2, 0.28], sun: 0.25, sunC: [0.9, 0.4, 0.5], sky: [0.06, 0.01, 0.03] },
 ];
 const ramps = [RAMP.skin, RAMP.coat, RAMP.band, RAMP.steel, RAMP.hair, RAMP.grunt, RAMP.archer, RAMP.brute, RAMP.caster, RAMP.dummy, ...RAMP.boss, RAMP.white,
-  ...FLOORS.flatMap((f) => [f.ramp, f.edge]), ...ELEMS.map((e) => e.ramp), [0xffe06a, 0xff5060, 0x9ae6ff, 0xc6f064, 0xc09aff], RAMP.ink];
+  ...FLOORS.flatMap((f) => [f.ramp, f.edge]), ...ELEMS.map((e) => e.ramp), RAMP.gold, RAMP.leather, [0xffe06a, 0xff5060, 0x9ae6ff, 0xc6f064, 0xc09aff], RAMP.ink];
 registerPalette('sword', buildPalette({ ramps, colors: FLOORS.map((f) => f.deco) }));
 
 export const ambFor = (stage) => MOODS[(stage - 1) % MOODS.length].amb;
@@ -97,35 +101,12 @@ export function bakeStage(stage, seed = 7) {
 // ---- 캐릭터 ----------------------------------------------------------------------------------------------------
 const ST_BODY = { z: Z.ACTOR, occ: 0, emis: 0, emisGI: null, outline: 0x06060c, shade: 'round' };
 const ST_FLAT = { z: Z.ACTOR - 0.01, occ: 0, emis: 0, emisGI: null, outline: null, shade: 'flat' };
+const ST_SPR = { z: Z.ACTOR, occ: 0, emis: 0, emisGI: null, outline: null, shade: 'flat' };
 const ST_GLINT = { z: Z.ACTOR - 0.02, occ: 0, emis: 160, emisGI: 0, outline: null, shade: 'flat' };
 
 export function rampForEnemy(e) {
   if (e.boss) return RAMP.boss[(e.stage - 1) % RAMP.boss.length];
   return RAMP[e.type.startsWith('dummy') ? 'dummy' : e.type] ?? RAMP.grunt;
-}
-
-/** 위에서 비스듬히 본 사람: 발(x, y) 기준, s = 크기 배수 */
-function humanoid(r, x, y, s, face, walk, cols, o = {}) {
-  const b = r.batch, fx = Math.cos(face) >= 0 ? 1 : -1, step = Math.round(Math.sin(walk) * 1.5 * s);
-  x = Math.round(x); y = Math.round(y);
-  b.style(ST_BODY);
-  // 다리
-  b.rect(x - Math.round(3 * s), y - Math.round(3 * s) + Math.max(0, step), Math.max(2, Math.round(2 * s)), Math.round(3 * s), cols.leg);
-  b.rect(x + Math.round(1 * s), y - Math.round(3 * s) + Math.max(0, -step), Math.max(2, Math.round(2 * s)), Math.round(3 * s), cols.leg);
-  // 몸통
-  b.ellipse(x, y - 7 * s, 4.5 * s, 4 * s, 0, cols.body);
-  // 머리
-  b.circle(x, y - 13 * s, 3.5 * s, cols.head);
-  b.style(ST_FLAT);
-  if (cols.hair) b.rect(x - Math.round(3 * s), y - Math.round(17 * s), Math.round(6 * s), Math.round(2 * s), cols.hair);
-  if (cols.band) {
-    b.rect(x - Math.round(3 * s), y - Math.round(15 * s), Math.round(6 * s), Math.max(1, Math.round(1 * s)), cols.band);
-    // 머리띠 꼬리: 보는 방향 반대로 날린다
-    b.line(x - fx * 3 * s, y - 14.5 * s, x - fx * (7 + Math.sin(walk * 0.7) * 1.5) * s, y - (13 + Math.cos(walk) * 1) * s, 1, cols.band);
-  }
-  // 눈 (보는 쪽)
-  if (Math.sin(face) > -0.5) { b.pixel(Math.round(x + fx * 1 * s), Math.round(y - 13 * s), cols.eye ?? 0x06060c); b.pixel(Math.round(x + fx * 1 * s - fx * 2 * s), Math.round(y - 13 * s), cols.eye ?? 0x06060c); }
-  if (o.horns) { b.style(ST_BODY); b.tri(x - 3 * s, y - 15 * s, x - 6 * s, y - 21 * s, x - 1 * s, y - 16 * s, o.horns); b.tri(x + 3 * s, y - 15 * s, x + 6 * s, y - 21 * s, x + 1 * s, y - 16 * s, o.horns); }
 }
 
 function shadow(r, x, y, rx) { r.fx.style({ blend: 'alpha', lit: false, gain: 1, z: Z.ACTOR + 0.01 }); r.fx.ellipse(x, y, rx, rx * 0.4, 0x06060c, 0.45); }
@@ -148,11 +129,35 @@ function arcBand(fx, x, y, rad, a0, a1, w, c, alpha, n = 10) {
   }
 }
 
+const PAL_PLAYER = { h: RAMP.hair[1], b: RAMP.band[2], r: RAMP.band[1], s: RAMP.skin[2], e: 0x06060c, w: RAMP.white[3], c: RAMP.coat[2], d: RAMP.coat[1],
+  y: RAMP.gold[1], l: RAMP.coat[0], k: RAMP.ink[1], m: RAMP.steel[2] };
+function spriteOf(e) { return SPRITES[e.boss ? 'boss' : e.type.startsWith('dummy') ? 'dummy' : e.type] ?? SPRITES.grunt; }
+function palOf(e) {
+  if (e._pal) return e._pal;
+  const R = e.ramp, evil = e.boss || e.type === 'brute';
+  e._pal = { c: R[2], d: R[1], l: R[0], k: RAMP.ink[1], h: e.type === 'caster' ? R[1] : e.boss ? R[0] : R[1], r: e.boss ? RAMP.band[1] : e.type === 'caster' ? R[3] : RAMP.band[2],
+    s: e.type === 'dummy' || e.type === 'dummyArcher' ? R[3] : RAMP.skin[2], e: evil ? 0xff5060 : 0x06060c, m: e.boss ? RAMP.gold[1] : RAMP.steel[2], y: e.boss ? RAMP.gold[1] : RAMP.leather[1], w: RAMP.white[3] };
+  return e._pal;
+}
+/** 적이 쓰러질 때: 스프라이트가 픽셀 단위로 흩어진다 */
+export function disintegrate(g, e) {
+  const S = spriteOf(e).idle, sc = e.boss ? 2 : 1;
+  for (const [x, y, c] of spritePixels(S, e.x, e.y + 1, sc, Math.cos(e.face) < 0, palOf(e))) {
+    if (!e.boss && Math.random() < 0.35) continue;
+    const a = Math.atan2(y - (e.y - 8 * sc), x - e.x) + (Math.random() - 0.5), v = 20 + Math.random() * (e.boss ? 120 : 70);
+    part(g, x, y + 6, { vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, g: 140, drag: 0.95, life: 0.5 + Math.random() * 0.6, c, shape: 'px', s: sc });
+  }
+}
+
 export function drawPlayer(r, g) {
   const p = g.player, blink = p.invuln > 0 && p.hurtT <= 0 && Math.floor(g.t * 30) % 2 === 0 && p.dashT <= 0;
   shadow(r, p.x, p.y, 5);
-  if (!blink) humanoid(r, p.x, p.y, 1, p.face, p.moving ? p.walk : 0,
-    { leg: RAMP.coat[0], body: p.hurtT > 0 ? 0xffffff : RAMP.coat[2], head: RAMP.skin[2], hair: RAMP.hair[1], band: RAMP.band[2] });
+  if (!blink) {
+    const fr = p.dashT > 0 ? 'a' : p.moving ? (Math.floor(p.walk / 2) % 2 ? 'a' : 'b') : 'idle';
+    // 대시 잔상
+    if (p.dashT > 0) { r.fx.style({ blend: 'add', z: 0 }); for (let i = 1; i <= 3; i++) r.fx.rect(Math.round(p.x - Math.cos(p.dashAng) * i * 7) - 4, Math.round(p.y - Math.sin(p.dashAng) * i * 7) - 13, 8, 12, 0x5a7ac8, 0.25 / i); }
+    drawSprite(r, SPRITES.player[fr], p.x, p.y + 1, 1, Math.cos(p.face) < 0, PAL_PLAYER, p.hurtT > 0, ST_SPR);
+  }
   // 검: 휘두르는 중이면 호를 따라, 아니면 들고 있다
   const hx = p.x + Math.cos(p.face) * 3, hy = p.y - 7 + Math.sin(p.face) * 2;
   if (p.swingT > 0) {
@@ -161,9 +166,13 @@ export function drawPlayer(r, g) {
     const reach = p.thrust ? 10 + k * 10 : 13;
     sword(r, hx, hy, a, reach, true);
     r.fx.style({ blend: 'add', lit: false, gain: 1.2, z: 0 });
+    // 검 궤적: 지나온 각도마다 검신 잔상 (점점 흐려짐)
+    const tr = (p._trail ??= []); tr.push(a); if (tr.length > 5) tr.shift();
+    for (let i = 0; i < tr.length - 1; i++) { const t = tr[i]; r.fx.line(hx + Math.cos(t) * 4, hy + Math.sin(t) * 4, hx + Math.cos(t) * reach, hy + Math.sin(t) * reach, 1, p.buffT > 0 ? 0xffe06a : 0x9ab4ff, 0.15 + i * 0.1); }
+    if (Math.random() < 0.5) part(g, hx + Math.cos(a) * reach, hy + Math.sin(a) * reach + 6, { vx: Math.cos(a + 1.57 * dir) * 40, vy: Math.sin(a + 1.57 * dir) * 40, life: 0.18, c: p.buffT > 0 ? 0xffe06a : 0xeafcff, shape: 'px', drag: 0.85 });
     if (p.thrust) r.fx.band(hx, hy, hx + Math.cos(a) * p.swingReach, hy + Math.sin(a) * p.swingReach, 4, 0.5, 0xeafcff, 0.7 * (1 - k));
     else arcBand(r.fx, p.x, p.y - 6, p.swingReach - 6, p.swingAng - p.swingArc * dir, a, 3.5, p.buffT > 0 ? 0xffe06a : 0xeafcff, 0.6 * (1 - k * 0.6));
-  } else sword(r, hx, hy, p.face + 0.6, 11, false);
+  } else { p._trail = null; sword(r, hx, hy, p.face + 0.6, 11, false); }
   if (p.parryWin > 0) { r.fx.style({ blend: 'add', lit: false, gain: 1, z: 0 }); r.fx.ring(p.x, p.y - 6, 14, 1, 0xffffff, p.parryWin / 0.14 * 0.55); }
   // 플레이어 주변 빛. gi: 0 — GI에 먹이는 빛을 매 프레임 움직이면 저사양 GPU에서 렌더링이 멈춘다
   r.addLight({ x: p.x, y: p.y - 10, color: hexToLinear(0xffe0b0), intensity: 0.55, radius: 60, kind: 'glow', gi: 0 });
@@ -172,10 +181,9 @@ export function drawPlayer(r, g) {
 export function drawEnemy(r, g, e) {
   const R = e.ramp, s = e.boss ? 1.9 : e.type === 'brute' ? 1.45 : 1;
   shadow(r, e.x, e.y, e.r);
-  const fl = e.flash > 0, col = fl ? { leg: 0xffffff, body: 0xffffff, head: 0xffffff } : {
-    leg: R[0], body: R[2], head: e.type === 'caster' ? R[1] : R[3], hair: e.boss ? R[0] : null, eye: e.boss || e.type === 'brute' ? 0xff5060 : 0x06060c,
-  };
-  humanoid(r, e.x, e.y, s, e.face, e.moving ? e.t * 9 : 0, col, { horns: e.boss ? (fl ? 0xffffff : RAMP.ink[2]) : null });
+  const fl = e.flash > 0, S = spriteOf(e), sc = e.boss ? 2 : 1;
+  const fr = e.moving ? (Math.floor(e.t * 8) % 2 ? 'a' : 'b') : e.tele > 0 ? 'a' : 'idle';
+  drawSprite(r, S[fr], e.x, e.y + 1, sc, Math.cos(e.face) < 0, palOf(e), fl, ST_SPR);
   const hx = e.x + Math.cos(e.face) * 3 * s, hy = e.y - 7 * s + Math.sin(e.face) * 2 * s;
   const b = r.batch, tele = e.tele > 0, late = tele && e.tele < 0.22;
   // 무기
@@ -221,6 +229,7 @@ export function drawProjs(r, g) {
       arcBand(fx, b.x - Math.cos(a) * b.r * 0.6, b.y - 6 - Math.sin(a) * b.r * 0.6, b.r, a - 1.2, a + 1.2, 4, E[2], 0.85, 8);
       arcBand(fx, b.x - Math.cos(a) * b.r * 0.6, b.y - 6 - Math.sin(a) * b.r * 0.6, b.r, a - 0.8, a + 0.8, 2, E[4], 0.9, 6);
       r.addLight({ x: b.x, y: b.y - 6, color: hexToLinear(E[3]), intensity: 0.9, radius: 40, kind: 'glow', gi: 0 });
+      trail(g, b.elem, b.x, b.y, 2, b.r * 0.6);
     } else if (b.kind === 'arrow') {
       const c = b.reflected ? 0x9ae6ff : RAMP.steel[3];
       fx.style({ blend: 'alpha', lit: false, gain: 1, z: 0 });
@@ -248,31 +257,33 @@ export function drawFx(r, g) {
         r.addLight({ x: f.x, y: f.y - 6, color: hexToLinear(0xfff4c6), intensity: 2 * (1 - k), radius: 90, kind: 'glow', gi: 0 }); break;
       case 'deflect': fx.ring(f.x, f.y - 6, 3 + k * 12, 1, 0x9ae6ff, 1 - k); break;
       case 'spawn': fx.ring(f.x, f.y, (f.big ? 16 : 8) * (1 - k) + 2, 1, 0xff5060, 0.8); fx.glow(f.x, f.y, f.big ? 14 : 8, 0xa01e3a, 0.5 * (1 - k)); break;
-      case 'spin': for (let i = 0; i < 3; i++) arcBand(fx, f.x, f.y - 6, f.rad * (0.6 + i * 0.2), f.t * 26 + i * 2, f.t * 26 + i * 2 + 2.4, 3, E[2 + (i % 3)], 0.75 * (1 - k * 0.5));
+      case 'spin': for (let i = 0; i < 2; i++) { const a = f.t * 26 + i * 3.1 + 2.4; trail(g, f.elem, f.x + Math.cos(a) * f.rad, f.y + Math.sin(a) * f.rad, 1, 2); }
+        for (let i = 0; i < 3; i++) arcBand(fx, f.x, f.y - 6, f.rad * (0.6 + i * 0.2), f.t * 26 + i * 2, f.t * 26 + i * 2 + 2.4, 3, E[2 + (i % 3)], 0.75 * (1 - k * 0.5));
         r.addLight({ x: f.x, y: f.y - 6, color: hexToLinear(E[3]), intensity: 1.4, radius: f.rad * 1.6, kind: 'glow', gi: 0 }); break;
       case 'line': fx.band(f.x, f.y - 6, f.x2, f.y2 - 6, f.w * (1 - k) + 1, f.w * (1 - k) + 1, E[3], 0.9 * (1 - k)); fx.band(f.x, f.y - 6, f.x2, f.y2 - 6, 1, 1, E[4], 1 - k); break;
       case 'pillar': {
         const drop = Math.min(1, f.t / f.hitAt), sx = f.x, sy = f.y - 6;
-        if (drop < 1) { const top = sy - 60 * (1 - drop); fx.band(sx, top - 14, sx, top, 1, f.small ? 2 : 3, E[4], 0.95); fx.ring(sx, f.y, f.rad * drop, 1, E[2], 0.5); }
+        if (drop < 1) { const top = sy - 60 * (1 - drop); if (Math.random() < 0.6) trail(g, f.elem, sx, top + 6, 1, 1); fx.band(sx, top - 14, sx, top, 1, f.small ? 2 : 3, E[4], 0.95); fx.ring(sx, f.y, f.rad * drop, 1, E[2], 0.5); }
         else { const q = (f.t - f.hitAt) / (f.life - f.hitAt); fx.glow(sx, f.y, f.rad * 1.4, E[3], 0.8 * (1 - q)); fx.ring(sx, f.y, f.rad * (1 + q), 2, E[4], 1 - q); fx.band(sx, sy - 12, sx, f.y, 3, 1, E[4], 1 - q);
           r.addLight({ x: sx, y: f.y, color: hexToLinear(E[3]), intensity: 1.6 * (1 - q), radius: f.small ? 30 : 50, kind: 'glow', gi: 0 }); }
         break;
       }
-      case 'shield': { const a = 1 - Math.max(0, k - 0.85) / 0.15; for (let i = 0; i < 6; i++) { const t = f.t * 3 + (i / 6) * TAU; fx.band(f.x + Math.cos(t) * 13, f.y - 6 + Math.sin(t) * 9, f.x + Math.cos(t + 0.9) * 13, f.y - 6 + Math.sin(t + 0.9) * 9, 2, 2, E[3], 0.7 * a); }
+      case 'shield': { const a = 1 - Math.max(0, k - 0.85) / 0.15; if (Math.random() < 0.4) { const t = Math.random() * TAU; trail(g, f.elem, f.x + Math.cos(t) * 13, f.y + Math.sin(t) * 9, 1, 1); } for (let i = 0; i < 6; i++) { const t = f.t * 3 + (i / 6) * TAU; fx.band(f.x + Math.cos(t) * 13, f.y - 6 + Math.sin(t) * 9, f.x + Math.cos(t + 0.9) * 13, f.y - 6 + Math.sin(t + 0.9) * 9, 2, 2, E[3], 0.7 * a); }
         r.addLight({ x: f.x, y: f.y - 6, color: hexToLinear(E[3]), intensity: 0.8, radius: 40, kind: 'glow', gi: 0 }); break; }
-      case 'orbit': for (let i = 0; i < f.n; i++) { const a = f.t * 7 + (i / f.n) * TAU, sx = f.x + Math.cos(a) * f.rad, sy = f.y - 6 + Math.sin(a) * f.rad * 0.8;
+      case 'orbit': for (let i = 0; i < f.n; i++) { const a = f.t * 7 + (i / f.n) * TAU, sx = f.x + Math.cos(a) * f.rad, sy = f.y - 6 + Math.sin(a) * f.rad * 0.8; if (Math.random() < 0.5) trail(g, f.elem, sx, sy + 6, 1, 1);
         fx.band(sx, sy, sx + Math.cos(a + 1.57) * 8, sy + Math.sin(a + 1.57) * 8, 2, 0.5, E[4], 0.95); fx.glow(sx, sy, 5, E[2], 0.5); }
         r.addLight({ x: f.x, y: f.y - 6, color: hexToLinear(E[3]), intensity: 0.8, radius: f.rad * 2, kind: 'glow', gi: 0 }); break;
       case 'chain': for (let i = 1; i < f.pts.length; i++) { const [x0, y0] = f.pts[i - 1], [x1, y1] = f.pts[i]; fx.band(x0, y0 - 6, x1, y1 - 6, 3 * (1 - k) + 1, 1, E[3], 1 - k); } break;
-      case 'aura': fx.ring(f.x, f.y - 6, 9 + Math.sin(f.t * 12) * 1.5, 1, E[3], 0.6); if (Math.random() < 0.5) g.parts.push({ x: f.x + (Math.random() - 0.5) * 12, y: f.y - 2, vx: 0, vy: -30, life: 0.4, max: 0.4, c: E[4], s: 1 }); break;
+      case 'aura': fx.ring(f.x, f.y - 6, 9 + Math.sin(f.t * 12) * 1.5, 1, E[3], 0.6); if (Math.random() < 0.5) trail(g, f.elem, f.x, f.y - 2, 1, 6); break;
       case 'bolt': { let x = f.x, y = f.y - 6; const n = 5; for (let i = 1; i <= n; i++) { const t = i / n, nx = f.x + (f.x2 - f.x) * t + (i < n ? (Math.random() - 0.5) * 8 : 0), ny = f.y - 6 + (f.y2 - f.y) * t + (i < n ? (Math.random() - 0.5) * 8 : 0); fx.line(x, y, nx, ny, 1, E[4], 1 - k); x = nx; y = ny; } break; }
       case 'bossdie': fx.ring(f.x, f.y - 10, k * 140, 3, f.ramp ? f.ramp[3] : 0xffffff, 1 - k); fx.star(f.x, f.y - 10, 20 * (1 - k), 0xffffff, 1 - k, 1);
         r.addLight({ x: f.x, y: f.y - 10, color: hexToLinear(0xffffff), intensity: 3 * (1 - k), radius: 160, kind: 'glow', gi: 0 }); break;
     }
   }
   // 파편
-  fx.style({ blend: 'add', lit: false, gain: 1.2, z: 0 });
-  for (const q of g.parts) fx.rect(Math.round(q.x), Math.round(q.y - 6), q.s, q.s, q.c, Math.min(1, q.life / q.max * 1.5));
+  drawParts(fx, g);
+  // 패링·히든 마무리 섬광: 화면 전체가 하얗게 번쩍
+  if (g.flash > 0) { fx.style({ blend: 'add', z: 0 }); fx.rect(0, 0, W, H, 0xffffff, Math.min(0.55, g.flash * 6)); }
 }
 
 // ---- 히든 스킬: 화면 전체 --------------------------------------------------------------------------------------
@@ -290,6 +301,8 @@ export function drawHidden(r, g) {
   fx.style({ blend: 'add', lit: false, gain: 1.6, z: 0 });
   const T = Math.max(0, t - 0.6);
   for (const L of S.layers) drawLayer(fx, L, T, act, S.seed);
+  if (act > 0.2) for (let i = 0; i < 5; i++) { const el = S.elems[i % S.elems.length]; trail(g, el, Math.random() * W, Math.random() * H + 6, 1, 0); }
+  if (act > 0.2 && Math.random() < 0.25) { const el = S.elems[Math.floor(Math.random() * S.elems.length)]; elemBurst(g, el, Math.random() * W, Math.random() * H + 6, 1.5); }
   // 3) 마지막 일격의 섬광
   if (t > D - 0.5) { const q = (t - (D - 0.5)) / 0.5; fx.style({ blend: 'add', lit: false, gain: 2, z: 0 }); fx.rect(0, 0, W, H, ELEMS[S.domE].ramp[4], Math.sin(q * Math.PI) * 0.8); }
   // 큰 빛 몇 개
