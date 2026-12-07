@@ -4,11 +4,11 @@ import {
   bakeScene, Z, rampFrom, buildPalette, registerPalette, hexToLinear,
   shapeRect, shapeBlob, formFlat, formRelief, patternOf, paintSurface, font, scaleFont, FONT_BOLD, FONT_UI,
 } from '../engine/pixelcore.js';
-import { ELEMS, ARCHS } from './data.js?v=mxd8ogbf';
-import { SPRITES, drawSprite, spritePixels } from './sprites.js?v=mxd8ogbf';
-import { drawParts, trail, part, elemBurst } from './pfx.js?v=mxd8ogbf';
-import { W, H, ARENA } from './sim.js?v=mxd8ogbf';
-import { TIERS } from './forge.js?v=mxd8ogbf';
+import { ELEMS, ARCHS } from './data.js?v=mxd9z1a7';
+import { SPRITES, drawSprite, spritePixels } from './sprites.js?v=mxd9z1a7';
+import { drawParts, trail, part, elemBurst } from './pfx.js?v=mxd9z1a7';
+import { W, H, ARENA } from './sim.js?v=mxd9z1a7';
+import { TIERS } from './forge.js?v=mxd9z1a7';
 
 const TAU = Math.PI * 2;
 
@@ -115,22 +115,24 @@ export function rampForEnemy(e) {
 function shadow(r, x, y, rx) { r.fx.style({ blend: 'alpha', lit: false, gain: 1, z: Z.ACTOR + 0.01 }); r.fx.ellipse(x, y, rx, rx * 0.4, 0x06060c, 0.45); }
 
 /** 손에 든 검. 강화 형태(tier)마다 길이·폭·색·코등이·빛이 다르다 (forge.js TIERS.game) */
-function sword(r, g, hx, hy, a, len, glow) {
+function sword(r, g, hx, hy, a, len, glow, behind = false) {
   const b = r.batch, sw = g.sword, T = TIERS[sw.tier].game;
   len = len * (T.len / 11);
-  const ca = Math.cos(a), sa = Math.sin(a), nx = -sa, ny = ca;
+  // 위에서 비스듬히 내려다보는 시점: 위아래로 향한 검은 조금 짧아 보인다
+  const ca = Math.cos(a), sa = Math.sin(a) * 0.8, nx = -Math.sin(a), ny = ca;
+  const dz = behind ? 0.05 : 0;
   const tx = hx + ca * len, ty = hy + sa * len;
   // 손잡이(뒤로 짧게)
-  b.style({ ...ST_FLAT, z: Z.ACTOR - 0.03 });
+  b.style({ ...ST_FLAT, z: Z.ACTOR - 0.03 + dz });
   b.line(hx, hy, hx - ca * 3, hy - sa * 3, 1, RAMP.leather[1]);
   // 검신 + 날 끝 하이라이트
-  b.style(glow ? ST_GLINT : { ...ST_FLAT, z: Z.ACTOR - 0.02 });
+  b.style(glow && !behind ? ST_GLINT : { ...ST_FLAT, z: Z.ACTOR - 0.02 + dz });
   b.line(hx + ca * 2, hy + sa * 2, tx, ty, T.w, glow ? T.edge : T.blade);
   if (T.w >= 3) b.line(hx + ca * 3 + nx, hy + sa * 3 + ny, tx - ca * 2 + nx, ty - sa * 2 + ny, 1, T.edge);
   // 흑요 대검: 검신의 붉은 룬
-  if (sw.tier === 3) { r.fx.style({ blend: 'add', lit: false, gain: 1.4, z: 0 }); for (let i = 4; i < len - 2; i += 3) r.fx.pixel(Math.round(hx + ca * i), Math.round(hy + sa * i), 0xff3030, 0.6 + 0.4 * Math.sin(g.t * 6 + i)); }
+  if (sw.tier === 3 && !behind) { r.fx.style({ blend: 'add', lit: false, gain: 1.4, z: 0 }); for (let i = 4; i < len - 2; i += 3) r.fx.pixel(Math.round(hx + ca * i), Math.round(hy + sa * i), 0xff3030, 0.6 + 0.4 * Math.sin(g.t * 6 + i)); }
   // 코등이
-  b.style({ ...ST_FLAT, z: Z.ACTOR - 0.03 });
+  b.style({ ...ST_FLAT, z: Z.ACTOR - 0.03 + dz });
   const gw = T.gw * 0.7;
   b.line(hx + ca * 1.5 - nx * gw, hy + sa * 1.5 - ny * gw, hx + ca * 1.5 + nx * gw, hy + sa * 1.5 + ny * gw, sw.tier >= 3 ? 2 : 1, T.guard);
   // 빛나는 검 (청강검부터)
@@ -142,6 +144,14 @@ function sword(r, g, hx, hy, a, len, glow) {
 }
 const trailOf = (g) => TIERS[g.sword.tier].game.trail;
 
+/** 베기 잔상: 검끝(a1) 쪽이 가장 두껍고 꼬리(a0)로 갈수록 가늘고 흐려지는 초승달. 시점에 맞춰 세로를 0.8로 눌렀다 */
+function smear(fx, x, y, rad, a0, a1, w, c, alpha, n = 9) {
+  for (let i = 0; i < n; i++) {
+    const t0 = i / n, t1 = (i + 1) / n, aa = a0 + (a1 - a0) * t0, ab = a0 + (a1 - a0) * t1;
+    const w0 = w * Math.pow(t0, 1.4) + 0.3, w1 = w * Math.pow(t1, 1.4) + 0.3;
+    fx.band(x + Math.cos(aa) * rad, y + Math.sin(aa) * rad * 0.8, x + Math.cos(ab) * rad, y + Math.sin(ab) * rad * 0.8, w0, w1, c, alpha * (0.35 + 0.65 * t1));
+  }
+}
 function arcBand(fx, x, y, rad, a0, a1, w, c, alpha, n = 10) {
   for (let i = 0; i < n; i++) {
     const t0 = i / n, t1 = (i + 1) / n, aa = a0 + (a1 - a0) * t0, ab = a0 + (a1 - a0) * t1;
@@ -170,34 +180,82 @@ export function disintegrate(g, e) {
   }
 }
 
-export function drawPlayer(r, g) {
-  const p = g.player, blink = p.invuln > 0 && p.hurtT <= 0 && Math.floor(g.t * 30) % 2 === 0 && p.dashT <= 0;
-  shadow(r, p.x, p.y, 5);
-  if (!blink) {
-    const fr = p.dashT > 0 ? 'a' : p.moving ? (Math.floor(p.walk / 2) % 2 ? 'a' : 'b') : 'idle';
-    // 대시 잔상
-    if (p.dashT > 0) { r.fx.style({ blend: 'add', z: 0 }); for (let i = 1; i <= 3; i++) r.fx.rect(Math.round(p.x - Math.cos(p.dashAng) * i * 7) - 4, Math.round(p.y - Math.sin(p.dashAng) * i * 7) - 13, 8, 12, 0x5a7ac8, 0.25 / i); }
-    drawSprite(r, SPRITES.player[fr], p.x, p.y + 1, 1, Math.cos(p.face) < 0, PAL_PLAYER, p.hurtT > 0, ST_SPR);
-  }
-  // 검: 휘두르는 중이면 호를 따라, 아니면 들고 있다
-  const hx = p.x + Math.cos(p.face) * 3, hy = p.y - 7 + Math.sin(p.face) * 2;
+// ---- 휘두르기 모션 ---------------------------------------------------------------------------------------------
+// 한 번 베기 = 예비 동작(살짝 뒤로 젖힘) → 빠른 베기(ease-out) → 지나쳐 멈춤 → 짧은 회수(다시 들고 있는 자세로).
+// 손은 어깨를 축으로 호를 그리며 움직이고, 몸은 베는 쪽으로 반 걸음 실린다. 판정은 sim이 하므로 모양만 바뀐다.
+const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const lerpA = (a, b, t) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return a + d * t; };
+const RECOVER = 0.16, WIND = 0.2, OVER = 0.18;
+/** 들고 있을 때: 바라보는 쪽 아래로 검끝을 내리고 걸음에 맞춰 흔들린다 */
+function idleAngle(p) { const side = Math.cos(p.face) >= 0 ? 1 : -1; return p.face + 0.75 * side + (p.moving ? Math.sin(p.walk * 1.6) * 0.12 : 0); }
+function swordPose(g, p) {
+  const sh = { x: p.x, y: p.y - 7 }; // 어깨
   if (p.swingT > 0) {
     const k = 1 - p.swingT / p.swingDur, dir = p.swingIdx % 2 ? 1 : -1;
-    const a = p.thrust ? p.swingAng : p.swingAng + p.swingArc * dir * (k * 2 - 1);
-    const reach = p.thrust ? 10 + k * 10 : 13;
-    sword(r, g, hx, hy, a, reach, true);
+    if (p.thrust) {
+      // 찌르기: 손을 당겼다가(0~25%) 한 번에 내지른다
+      const pull = k < 0.25 ? k / 0.25 : 1, out = k < 0.25 ? 0 : easeOut((k - 0.25) / 0.75);
+      const d = 4 - 3 * pull + 9 * out, a = p.swingAng;
+      p._pose = { a, end: a, dir };
+      return { a, hx: sh.x + Math.cos(a) * d, hy: sh.y + Math.sin(a) * d * 0.8, len: 12 + out * 3, lean: -1 * pull * (1 - out) + 3 * out, k, dir, fast: out > 0 && out < 0.9 };
+    }
+    const a0 = p.swingAng - p.swingArc * dir - WIND * dir, a1 = p.swingAng + p.swingArc * dir + OVER * dir;
+    let a, fast = false;
+    if (k < 0.16) a = lerpA(p.swingAng - p.swingArc * dir, a0, Math.sin((k / 0.16) * Math.PI / 2));   // 예비 동작
+    else { const v = easeOut((k - 0.16) / 0.84); a = lerpA(a0, a1, v); fast = v < 0.85; }               // 베기 + 지나침
+    p._pose = { a, end: a1, dir };
+    const rr = 4 + Math.sin(Math.min(1, k * 1.2) * Math.PI) * 2; // 팔을 뻗는 정도
+    return { a, hx: sh.x + Math.cos(a) * rr, hy: sh.y + Math.sin(a) * rr * 0.75, len: 13, lean: Math.sin(k * Math.PI) * 2, k, dir, fast };
+  }
+  // 회수: 마지막 각도에서 들고 있는 자세로 부드럽게
+  if (p._pose && p._endT == null) p._endT = g.t;
+  const ia = idleAngle(p);
+  let a = ia, len = 11;
+  if (p._pose) {
+    const t = (g.t - p._endT) / RECOVER;
+    if (t >= 1) { p._pose = null; p._endT = null; } else { a = lerpA(p._pose.end, ia, easeInOut(Math.max(0, t))); len = 13 - 2 * t; }
+  }
+  const hand = 3 + (p.moving ? Math.sin(p.walk * 1.6) * 0.6 : 0);
+  return { a, hx: sh.x + Math.cos(p.face) * hand, hy: sh.y + Math.sin(p.face) * 2 + 1, len, lean: 0, k: 0, dir: 1, fast: false, idle: !p._pose };
+}
+
+export function drawPlayer(r, g) {
+  const p = g.player, blink = p.invuln > 0 && p.hurtT <= 0 && Math.floor(g.t * 30) % 2 === 0 && p.dashT <= 0;
+  if (p.swingT > 0) p._endT = null;
+  const S = swordPose(g, p), swinging = p.swingT > 0;
+  const lx = Math.cos(p.face) * S.lean, ly = Math.sin(p.face) * S.lean * 0.6; // 몸이 베는 쪽으로 실린다
+  shadow(r, p.x + lx * 0.5, p.y, 5);
+  // 검끝이 화면 위쪽(몸 뒤)을 향하면 몸보다 먼저 그려 뒤에 숨긴다
+  const behind = Math.sin(S.a) < -0.35;
+  const drawSword = () => sword(r, g, S.hx + lx, S.hy + ly, S.a, S.len, swinging, behind);
+  if (behind) drawSword();
+  if (!blink) {
+    const fr = p.dashT > 0 || swinging ? 'a' : p.moving ? (Math.floor(p.walk / 2) % 2 ? 'a' : 'b') : 'idle';
+    // 대시 잔상
+    if (p.dashT > 0) { r.fx.style({ blend: 'add', z: 0 }); for (let i = 1; i <= 3; i++) r.fx.rect(Math.round(p.x - Math.cos(p.dashAng) * i * 7) - 4, Math.round(p.y - Math.sin(p.dashAng) * i * 7) - 13, 8, 12, 0x5a7ac8, 0.25 / i); }
+    drawSprite(r, SPRITES.player[fr], p.x + lx, p.y + 1 + ly - (swinging && S.k > 0.15 && S.k < 0.6 ? 1 : 0), 1, Math.cos(p.face) < 0, PAL_PLAYER, p.hurtT > 0, ST_SPR);
+  }
+  if (!behind) drawSword();
+  if (swinging) {
+    const hx = S.hx + lx, hy = S.hy + ly, a = S.a, dir = S.dir, k = S.k;
+    const reach = S.len * (TIERS[g.sword.tier].game.len / 11);
     const TC = p.buffT > 0 ? 0xffe06a : trailOf(g);
     r.fx.style({ blend: 'add', lit: false, gain: 1.2, z: 0 });
-    // 검 궤적: 지나온 각도마다 검신 잔상 (점점 흐려짐)
-    const tr = (p._trail ??= []); tr.push(a); if (tr.length > 5) tr.shift();
-    for (let i = 0; i < tr.length - 1; i++) { const t = tr[i]; r.fx.line(hx + Math.cos(t) * 4, hy + Math.sin(t) * 4, hx + Math.cos(t) * reach, hy + Math.sin(t) * reach, 1, TC, 0.15 + i * 0.1); }
-    if (Math.random() < 0.5) part(g, hx + Math.cos(a) * reach, hy + Math.sin(a) * reach + 6, { vx: Math.cos(a + 1.57 * dir) * 40, vy: Math.sin(a + 1.57 * dir) * 40, life: 0.18, c: g.sword.tier ? TC : 0xeafcff, shape: 'px', drag: 0.85 });
-    if (p.thrust) r.fx.band(hx, hy, hx + Math.cos(a) * p.swingReach, hy + Math.sin(a) * p.swingReach, 4, 0.5, 0xeafcff, 0.7 * (1 - k));
-    else {
-      if (g.sword.tier >= 2) arcBand(r.fx, p.x, p.y - 6, p.swingReach - 4, p.swingAng - p.swingArc * dir, a, 2 + g.sword.tier * 0.6, TC, 0.35 * (1 - k));
-      arcBand(r.fx, p.x, p.y - 6, p.swingReach - 6, p.swingAng - p.swingArc * dir, a, 3.5, p.buffT > 0 || g.sword.tier < 2 ? (p.buffT > 0 ? 0xffe06a : 0xeafcff) : 0xffffff, 0.6 * (1 - k * 0.6));
+    // 검 궤적: 지나온 각도마다 검신 잔상 (빠르게 움직일 때만, 점점 흐려짐)
+    const tr = (p._trail ??= []); tr.push([a, hx, hy]); if (tr.length > 6) tr.shift();
+    if (S.fast) for (let i = 0; i < tr.length - 1; i++) { const [t, x0, y0] = tr[i]; r.fx.line(x0 + Math.cos(t) * 4, y0 + Math.sin(t) * 3.2, x0 + Math.cos(t) * reach, y0 + Math.sin(t) * reach * 0.8, 1, TC, 0.12 + i * 0.08); }
+    if (S.fast && Math.random() < 0.6) part(g, hx + Math.cos(a) * reach, hy + Math.sin(a) * reach * 0.8 + 6, { vx: Math.cos(a + 1.57 * dir) * 40, vy: Math.sin(a + 1.57 * dir) * 40, life: 0.18, c: g.sword.tier ? TC : 0xeafcff, shape: 'px', drag: 0.85 });
+    if (p.thrust) { if (k > 0.25) r.fx.band(hx, hy, hx + Math.cos(a) * p.swingReach, hy + Math.sin(a) * p.swingReach * 0.8, 4, 0.5, 0xeafcff, 0.7 * (1 - k)); }
+    else if (k > 0.16) {
+      // 베기 잔상(스미어): 지나온 호 중 최근 부분만, 속도가 빠를수록 길고 진하게
+      const from = lerpA(a, p.swingAng - p.swingArc * dir - WIND * dir, Math.min(1, 0.35 + (1 - k)));
+      const al = 1 - Math.max(0, (k - 0.55) / 0.45);
+      const cx = S.hx + lx - Math.cos(a) * 4, cy = S.hy + ly - Math.sin(a) * 3, R0 = reach + 3;
+      if (g.sword.tier >= 2) smear(r.fx, cx, cy, R0 + 1, from, a, 3 + g.sword.tier * 0.6, TC, 0.45 * al);
+      smear(r.fx, cx, cy, R0 - 2, from, a, 4, p.buffT > 0 || g.sword.tier < 2 ? (p.buffT > 0 ? 0xffe06a : 0xeafcff) : 0xffffff, 0.7 * al);
     }
-  } else { p._trail = null; sword(r, g, hx, hy, p.face + 0.6, 11, false); }
+  } else p._trail = null;
   if (p.parryWin > 0) { r.fx.style({ blend: 'add', lit: false, gain: 1, z: 0 }); r.fx.ring(p.x, p.y - 6, 14, 1, 0xffffff, p.parryWin / p.parryMax * 0.55); }
   // 플레이어 주변 빛. gi: 0 — GI에 먹이는 빛을 매 프레임 움직이면 저사양 GPU에서 렌더링이 멈춘다
   r.addLight({ x: p.x, y: p.y - 10, color: hexToLinear(0xffe0b0), intensity: 0.55, radius: 60, kind: 'glow', gi: 0 });

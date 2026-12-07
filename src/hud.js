@@ -1,8 +1,8 @@
 // hud.js — 한국어가 필요한 화면(HUD, 메뉴, 스킬 카드, 히든 스킬 이름)은 DOM으로 그린다.
 // pixelcore의 비트맵 폰트는 ASCII만 있어서, 게임 화면 위 숫자·영문 알림만 캔버스에 그린다.
-import { SKILLS, ELEMS, ARCHS, genHidden, C100_5 } from './data.js?v=mxd8ogbf';
-import { STAGES } from './sim.js?v=mxd8ogbf';
-import { TIERS, MAX_LV, tierOf, costOf, rateOf, bonusOf, swordStats, enhance, saveForge, paintSword } from './forge.js?v=mxd8ogbf';
+import { SKILLS, ELEMS, ARCHS, genHidden, C100_5 } from './data.js?v=mxd9z1a7';
+import { STAGES } from './sim.js?v=mxd9z1a7';
+import { TIERS, MAX_LV, tierOf, costOf, rateOf, bonusOf, swordStats, enhance, saveForge, paintSword } from './forge.js?v=mxd9z1a7';
 
 const $ = (sel) => document.querySelector(sel);
 const hex = (c) => '#' + c.toString(16).padStart(6, '0');

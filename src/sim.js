@@ -1,8 +1,8 @@
 // sim.js — 전투와 스테이지 진행. 그리기와 DOM은 모른다: render.js가 이 상태를 읽어 그리고, hud.js가 메뉴를 띄운다.
 // 1/60초 고정 틱으로만 움직인다 (pixelcore의 app 루프가 update(dt)를 부른다).
-import { elemBurst, hitSpark, stepParts } from './pfx.js?v=mxd8ogbf';
-import { SKILLS, ELEMS, ARCHS, genHidden } from './data.js?v=mxd8ogbf';
-import { swordStats } from './forge.js?v=mxd8ogbf';
+import { elemBurst, hitSpark, stepParts } from './pfx.js?v=mxd9z1a7';
+import { SKILLS, ELEMS, ARCHS, genHidden } from './data.js?v=mxd9z1a7';
+import { swordStats } from './forge.js?v=mxd9z1a7';
 
 export const W = 384, H = 216;
 export const ARENA = { x0: 12, y0: 22, x1: W - 12, y1: H - 10 };
