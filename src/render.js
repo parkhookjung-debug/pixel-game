@@ -4,11 +4,11 @@ import {
   bakeScene, Z, rampFrom, buildPalette, registerPalette, hexToLinear,
   shapeRect, shapeBlob, formFlat, formRelief, patternOf, paintSurface, font, scaleFont, FONT_BOLD, FONT_UI,
 } from '../engine/pixelcore.js';
-import { ELEMS, ARCHS } from './data.js?v=mxdal1vm';
-import { SPRITES, drawSprite, spritePixels } from './sprites.js?v=mxdal1vm';
-import { drawParts, trail, part, elemBurst } from './pfx.js?v=mxdal1vm';
-import { W, H, ARENA } from './sim.js?v=mxdal1vm';
-import { FORMS, DYES, dyeOf } from './forge.js?v=mxdal1vm';
+import { ELEMS, ARCHS } from './data.js?v=mxdazold';
+import { SPRITES, drawSprite, spritePixels } from './sprites.js?v=mxdazold';
+import { drawParts, trail, part, elemBurst } from './pfx.js?v=mxdazold';
+import { W, H, ARENA } from './sim.js?v=mxdazold';
+import { FORMS, DYES, dyeOf } from './forge.js?v=mxdazold';
 
 const TAU = Math.PI * 2;
 
@@ -118,6 +118,7 @@ function shadow(r, x, y, rx) { r.fx.style({ blend: 'alpha', lit: false, gain: 1,
 function swordLook(g) {
   const sw = g.sword, T = FORMS[sw.form].game, D = dyeOf(sw.dye), inf = g.infuse;
   const look = { T, blade: D.b ?? T.blade, edge: D.e ?? T.edge, glow: T.glow, trail: D.trail ?? T.trail, el: null, n: 0 };
+  if (T.rainbow) look.blade = ELEMS[Math.floor(g.t * 6) % 10].ramp[2];
   if (inf) { const R = ELEMS[inf.main].ramp; look.el = inf.main; look.n = inf.count; look.edge = R[3]; look.glow = R[2]; look.trail = R[3]; look.core = R[4]; }
   return look;
 }
@@ -152,6 +153,14 @@ function sword(r, g, hx, hy, a, len, glow, behind = false) {
   if (sw.form === 4 || sw.form === 5) { if (rnd() < (sw.form === 5 ? 0.35 : 0.15)) { const [x, y] = at(rnd() * len); part(g, x, y, { vx: (rnd() - 0.5) * 10, vy: -14 - rnd() * 10, life: 0.5, c: sw.form === 5 ? 0xffffff : T.glow, shape: sw.form === 5 ? 'star' : 'px' }); } }
   if (sw.form === 7 && rnd() < 0.12) { const [x, y] = at(len * (0.4 + rnd() * 0.6)); part(g, x, y, { vx: 0, vy: 10, g: 220, life: 0.45, c: 0xc01830, shape: 'drop', drag: 1 }); } // 피가 떨어진다
   if (sw.form === 8 && rnd() < 0.3) { const [x, y] = at(rnd() * len); part(g, x, y, { vx: (rnd() - 0.5) * 8, vy: -10 - rnd() * 8, life: 0.7, c: 0x2a0e3a, shape: 'smoke', s: 2 + rnd() * 2, drag: 0.97 }); }   // 검은 불꽃 연기
+  // 히든 검 고유 연출
+  const hk = FORMS[sw.form].hidden;
+  if (hk === 'void' && rnd() < 0.3) { const [x, y] = at(rnd() * len); part(g, x, y, { vx: (rnd() - 0.5) * 20, vy: (rnd() - 0.5) * 20, life: 0.3, ramp: ELEMS[9].ramp, shape: 'glitch', s: 2 }); }
+  if (hk === 'blood') { if (rnd() < 0.15) { const [x, y] = at(len * (0.4 + rnd() * 0.6)); part(g, x, y, { vx: 0, vy: 10, g: 220, life: 0.45, c: 0xe62a44, shape: 'drop', drag: 1 }); }
+    const p = g.player; if (p.hp < p.maxHp * 0.3) { r.fx.style({ blend: 'add', lit: false, gain: 1.2, z: 0 }); r.fx.ring(p.x, p.y - 6, 10 + Math.sin(g.t * 10) * 1.5, 1, 0xff3048, 0.6); } }
+  if (hk === 'first' && rnd() < 0.3) { const [x, y] = at(rnd() * len); part(g, x, y, { vx: (rnd() - 0.5) * 12, vy: -12 - rnd() * 10, life: 0.6, c: rnd() < 0.5 ? 0xffe06a : 0xffffff, shape: 'star', s: 1.5 }); }
+  if (hk === 'nameless' && rnd() < 0.12) { const [x, y] = at(rnd() * len); part(g, x, y, { vx: 0, vy: -8, life: 0.8, c: 0xffffff, shape: 'px' }); }
+  if (hk === 'manggeom' && rnd() < 0.3) { const [x, y] = at(rnd() * len); trail(g, Math.floor(rnd() * 10), x, y, 1, 1); }
   // 스킬 속성이 깃든 검: 그 속성의 불씨·서리·번개 조각이 날을 따라 피어오른다 (같은 속성 스킬이 많을수록 많이)
   if (L.el != null && rnd() < 0.18 + 0.12 * L.n) { const [x, y] = at(len * (0.3 + rnd() * 0.7)); trail(g, L.el, x, y, 1, 1); }
   if (g.infuse && g.infuse.elems.length > 1 && rnd() < 0.12) { const el = g.infuse.elems[Math.floor(rnd() * g.infuse.elems.length)]; const [x, y] = at(len * rnd()); trail(g, el, x, y, 1, 1); }

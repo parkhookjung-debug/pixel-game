@@ -5,6 +5,8 @@
 //   시작 무기의 녹슨 단검 → 기사의 장검 → 무협의 청강검(술 장식) → 다크 판타지의 대검(룬) → 용 무기(곡도·비늘) → 마지막 빛의 검(떠 있는 조각)
 // 특정 게임의 무기를 옮긴 것이 아니라, 아래 수치(길이·폭·코등이 모양·장식)로 픽셀을 절차적으로 찍는다.
 
+import { ELEMS } from './data.js?v=mxdazold';
+
 export const MAX_LV = 15;
 const STORE = 'oneSword.forge.v1';
 
@@ -48,7 +50,55 @@ export const FORMS = [
     L: 30, hw: 2, tip: 'clip', guard: 'horn', gh: 6, grip: 6, pommel: 2, serrate: 2, cracks: true, gem: true,
     pal: { b: 0x16121e, e: 0x5a3a7a, d: 0x06040a, f: 0x16121e, r: 0xc040ff, g: 0x2a1a34, G: 0x140a1a, j: 0xff2050, h: 0x0e0a12, H: 0x4a1a5a, p: 0x2a1a34, o: 0x3a0a4a, w: 0xe0a0ff },
     game: { len: 16, w: 3, blade: 0x1e1828, edge: 0x8a4ac0, guard: 0x3a2448, gw: 5, glow: 0xa040ff, trail: 0xb04aff, runes: 0xc040ff, smoke: true } },
+  // ---- 히든 검: 여러 판을 거듭하며 조건을 채우면 열린다. 강화 수치·길의 능력은 그대로 받고 고유 능력이 더해진다
+  { hidden: 'nameless', name: '무명검', en: 'The Nameless', perk: '연타 피해·속도 상한이 사라진다 (연타가 쌓일수록 끝없이 강해진다)',
+    L: 26, hw: 1, tip: 'point', guard: 'cross', gh: 2, grip: 7, pommel: 1, glint: true,
+    pal: { b: 0xe8e8ec, e: 0xffffff, d: 0xa8a8b4, f: 0xe8e8ec, g: 0xc8c8d0, G: 0x8a8a96, h: 0xf4f0e8, H: 0xd0c8b8, p: 0xc8c8d0, o: 0x1a1a22, w: 0xffffff },
+    game: { len: 14, w: 2, blade: 0xf0f0f4, edge: 0xffffff, guard: 0xc8c8d0, gw: 2, glow: 0xffffff, trail: 0xffffff } },
+  { hidden: 'pasa', name: '파사검', en: 'Breaker of Evil', perk: '패링 판정 0.22초, 패링 피해 3배',
+    L: 30, hw: 1, tip: 'point', guard: 'disk', gh: 4, grip: 6, pommel: 2, fuller: true, gem: true, glint: true,
+    pal: { b: 0x9ac8f0, e: 0xffffff, d: 0x3a6a9a, f: 0xd8f0ff, g: 0xc8d8f0, G: 0x6a8ab0, j: 0xffe06a, h: 0x2a3a5a, H: 0x6a8ab0, p: 0xc8d8f0, o: 0x060a14, w: 0xffffff },
+    game: { len: 16, w: 2, blade: 0xb0d8ff, edge: 0xffffff, guard: 0xc8d8f0, gw: 4, glow: 0x9ae6ff, trail: 0x9ae6ff } },
+  { hidden: 'manggeom', name: '만검귀종', en: 'All Blades Return', perk: '장착한 모든 스킬의 속성이 한꺼번에 깃들고, 평타 속성 효과가 더 자주 터진다',
+    L: 30, hw: 2, tip: 'point', guard: 'halo', gh: 5, grip: 6, pommel: 2, rainbow: true, segments: true, gem: true,
+    pal: { b: 0xffffff, e: 0xffffff, d: 0x6a6a7a, f: 0xffffff, g: 0xe8e8f4, G: 0x9a9ab0, j: 0xffffff, h: 0x2a2a3a, H: 0x8a8aa0, p: 0xe8e8f4, o: 0x0a0a12, w: 0xffffff,
+      ...Object.fromEntries(ELEMS.map((E, i) => [String(i), E.ramp[2]])) },
+    game: { len: 16, w: 3, blade: 0xffffff, edge: 0xffffff, guard: 0xe8e8f4, gw: 5, glow: 0xffffff, trail: 0xffffff, rainbow: true } },
+  { hidden: 'blood', name: '혈해마검', en: 'Sea of Blood', perk: '체력이 30% 아래면 평타 피해 2배, 타격마다 체력 0.5 흡혈',
+    L: 30, hw: 2, tip: 'clip', curve: -2, guard: 'horn', gh: 5, grip: 6, pommel: 2, serrate: 1, runes: true, gem: true,
+    pal: { b: 0x5a0a16, e: 0xe62a44, d: 0x1a0206, f: 0x5a0a16, r: 0xff4a5a, g: 0x1a0a0e, G: 0x0a0406, j: 0xffe06a, h: 0x2a0a0e, H: 0x8a1024, p: 0x1a0a0e, o: 0x2a0008, w: 0xff8a98 },
+    game: { len: 16, w: 3, blade: 0x6a0c1c, edge: 0xff4a5a, guard: 0x2a0a10, gw: 5, glow: 0xe62a44, trail: 0xff3048, runes: 0xff4a5a } },
+  { hidden: 'void', name: '시공검', en: 'Riftblade', perk: '히든 스킬 위력 1.5배, 히든 게이지 1.5배',
+    L: 28, hw: 2, tip: 'point', guard: 'wing', gh: 5, grip: 6, pommel: 2, cracks: true, segments: true, gem: true,
+    pal: { b: 0x14164a, e: 0xa6b2ff, d: 0x06061a, f: 0x14164a, r: 0x5a6aec, g: 0x2a3088, G: 0x0e1036, j: 0xeef0ff, h: 0x0e1036, H: 0x2a3088, p: 0x2a3088, o: 0x02020a, w: 0xeef0ff },
+    game: { len: 15, w: 3, blade: 0x1a1e5a, edge: 0xa6b2ff, guard: 0x2a3088, gw: 4, glow: 0x5a6aec, trail: 0xa6b2ff, runes: 0x5a6aec } },
+  { hidden: 'first', name: '천하제일검', en: 'First Under Heaven', perk: '천도와 마도의 능력을 모두 갖고 치명타 30%, 평타 피해 +20%',
+    L: 32, hw: 2, tip: 'point', guard: 'wing', gh: 6, grip: 7, pommel: 2, fuller: true, gem: true, glint: true, tassel: true,
+    pal: { b: 0xf4f4f8, e: 0xffffff, d: 0xb0a070, f: 0xffd060, g: 0xffd060, G: 0xb08a20, j: 0xff3a3a, h: 0x1a1a22, H: 0xffd060, p: 0xffd060, t: 0xd83a3a, T: 0x8a1e24, o: 0x1a1204, w: 0xffffff },
+    game: { len: 17, w: 3, blade: 0xf8f8ff, edge: 0xffffff, guard: 0xffd060, gw: 5, glow: 0xffe890, trail: 0xffe06a } },
 ];
+/** 히든 검 해금 조건. st = 대장간 기록, dex = 발견한 히든 스킬 수. [현재, 목표] */
+export const HIDDEN_SWORDS = [
+  { key: 'nameless', hint: '천하를 3번 평정하라', prog: (st) => [st.stats.clears, 3] },
+  { key: 'pasa', hint: '패링을 누적 300번 성공하라', prog: (st) => [st.stats.parries, 300] },
+  { key: 'manggeom', hint: '검에 10가지 속성을 모두 깃들여 보라', prog: (st) => [st.stats.elems.length, 10] },
+  { key: 'blood', hint: '10번 쓰러져라 — 패배도 검을 벼린다', prog: (st) => [st.stats.deaths, 10] },
+  { key: 'void', hint: '히든 스킬을 30개 발견하라', prog: (st, dex) => [dex, 30] },
+  { key: 'first', hint: '다른 히든 검 5자루를 모두 얻고 적을 누적 3,000명 쓰러뜨려라',
+    prog: (st) => [st.stats.kills, 3000], extra: (st) => `히든 검 ${st.unlocked.filter((k) => k !== 'first').length}/5`,
+    ok: (st) => st.unlocked.filter((k) => k !== 'first').length >= 5 && st.stats.kills >= 3000 },
+].map((h) => ({ ...h, form: FORMS.findIndex((f) => f.hidden === h.key) }));
+export const hiddenSword = (key) => HIDDEN_SWORDS.find((h) => h.key === key) ?? null;
+/** 조건을 채운 히든 검을 연다. 새로 열린 것들의 key를 돌려준다 */
+export function checkUnlocks(st, dex = 0) {
+  const fresh = [];
+  for (const h of HIDDEN_SWORDS) {
+    if (st.unlocked.includes(h.key)) continue;
+    const [cur, need] = h.prog(st, dex);
+    if (h.ok ? h.ok(st) : cur >= need) { st.unlocked.push(h.key); fresh.push(h.key); }
+  }
+  return fresh;
+}
 export const PATHS = { light: { name: '천도(天道)', desc: '빛의 길 — 성은검 → 용린검 → 천검' }, dark: { name: '마도(魔道)', desc: '어둠의 길 — 흑요 대검 → 혈귀도 → 악검 멸천' } };
 /** 검 색(도색). 검신(b·e·d·f·s)만 바꾼다. need = 지금까지 모은 검혼 총량으로 열림 */
 export const DYES = [
@@ -77,17 +127,33 @@ export const rateOf = (lv) => [1, 1, 1, 1, 1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.45, 0.4
 export const bonusOf = (st) => Math.min(1, rateOf(st.lv) + st.fails * rateOf(st.lv) * 0.5);
 
 /** 검 능력치: 평타 피해 배율, 사거리 보너스, 단계·모양, 능력 */
-export function swordStats(lv, path = 'light', dye = 'base') {
+export function swordStats(lv, path = 'light', dye = 'base', hidden = null) {
   const tier = tierOf(lv), dark = path === 'dark';
-  return { lv, tier, path, dye, form: formOf(lv, path), dmg: (1 + 0.07 * lv) * (dark && tier >= 5 ? 1.25 : 1), reach: lv * 0.5,
+  const st = { lv, tier, path, dye, hidden, form: formOf(lv, path), dmg: (1 + 0.07 * lv) * (dark && tier >= 5 ? 1.25 : 1), reach: lv * 0.5,
     wave: tier >= 1, crit: tier >= 2 ? 0.15 : 0, counter: tier >= 3, holy: !dark && tier >= 3,
-    shadow: !dark && tier >= 4, leech: dark && tier >= 4 ? 0.7 : 0, heaven: !dark && tier >= 5, ruin: dark && tier >= 5 };
+    shadow: !dark && tier >= 4, leech: dark && tier >= 4 ? 0.7 : 0, heaven: !dark && tier >= 5, ruin: dark && tier >= 5,
+    comboCap: 300, speedCap: 150, parryWin: tier >= 3 ? 0.18 : 0.14, parryMul: 1, hiddenMul: 1, gaugeMul: !dark && tier >= 5 ? 1.5 : 1, allElem: false, berserk: false };
+  const H = hidden ? hiddenSword(hidden) : null;
+  if (!H) return st;
+  st.form = H.form;
+  switch (hidden) {
+    case 'nameless': st.comboCap = 1500; st.speedCap = 300; break;
+    case 'pasa': st.parryWin = 0.22; st.parryMul = 3; break;
+    case 'manggeom': st.allElem = true; break;
+    case 'blood': st.berserk = true; st.leech = Math.max(st.leech, 0.5); break;
+    case 'void': st.hiddenMul = 1.5; st.gaugeMul *= 1.5; break;
+    case 'first': Object.assign(st, { crit: 0.3, counter: true, holy: true, shadow: true, leech: 0.5, heaven: true, gaugeMul: 1.5, dmg: st.dmg * 1.2, parryWin: 0.18 }); break;
+  }
+  return st;
 }
 
 export function loadForge() {
-  try { const s = JSON.parse(localStorage.getItem(STORE) || 'null'); if (s && typeof s.lv === 'number') return { lv: s.lv, souls: s.souls | 0, fails: s.fails | 0, total: s.total | 0, path: s.path === 'dark' ? 'dark' : 'light', dye: s.dye ?? 'base' }; } catch { /* 저장소 없음 */ }
-  return { lv: 0, souls: 0, fails: 0, total: 0, path: 'light', dye: 'base' };
+  try { const s = JSON.parse(localStorage.getItem(STORE) || 'null'); if (s && typeof s.lv === 'number') return { lv: s.lv, souls: s.souls | 0, fails: s.fails | 0, total: s.total | 0, path: s.path === 'dark' ? 'dark' : 'light', dye: s.dye ?? 'base',
+    hidden: s.hidden ?? null, unlocked: Array.isArray(s.unlocked) ? s.unlocked : [], stats: { ...newStats(), ...(s.stats ?? {}) } }; } catch { /* 저장소 없음 */ }
+  return { lv: 0, souls: 0, fails: 0, total: 0, path: 'light', dye: 'base', hidden: null, unlocked: [], stats: newStats() };
 }
+/** 여러 판에 걸친 기록 (히든 검 조건) */
+function newStats() { return { runs: 0, clears: 0, deaths: 0, parries: 0, kills: 0, elems: [] }; }
 export function saveForge(st) { try { localStorage.setItem(STORE, JSON.stringify(st)); } catch { /* 저장 불가 */ } }
 
 /** 강화 한 번. 결과: { ok, cost, rate } — st를 고친다 */
@@ -158,6 +224,7 @@ export function swordPixels(form) {
       if (dy === 0 && T.runes && t > 0.08 && t < 0.82 && i % 4 === 1) c = 'r';
       if (T.scales && dy !== -up && dy !== dn && (i + (dy + 9) * 2) % 3 === 0) c = 's';
       if (T.rust && c !== 'e' && ((i * 37 + dy * 11) % 9 === 0)) c = 'R';
+      if (T.rainbow && (c === 'b' || c === 'f')) c = String(Math.min(9, Math.floor(t * 10)));
       if (T.cracks && t > 0.06 && t < 0.86 && dy === Math.round(Math.sin(i * 0.9) * (T.hw - 1))) c = 'r';
       set(x, cy + off + dy, c);
     }

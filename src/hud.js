@@ -1,8 +1,8 @@
 // hud.js — 한국어가 필요한 화면(HUD, 메뉴, 스킬 카드, 히든 스킬 이름)은 DOM으로 그린다.
 // pixelcore의 비트맵 폰트는 ASCII만 있어서, 게임 화면 위 숫자·영문 알림만 캔버스에 그린다.
-import { SKILLS, ELEMS, ARCHS, genHidden, C100_5 } from './data.js?v=mxdal1vm';
-import { STAGES } from './sim.js?v=mxdal1vm';
-import { FORMS, PATHS, DYES, MAX_LV, tierOf, formOf, costOf, rateOf, bonusOf, swordStats, enhance, saveForge, paintSword } from './forge.js?v=mxdal1vm';
+import { SKILLS, ELEMS, ARCHS, genHidden, C100_5 } from './data.js?v=mxdazold';
+import { STAGES } from './sim.js?v=mxdazold';
+import { FORMS, PATHS, DYES, HIDDEN_SWORDS, hiddenSword, MAX_LV, tierOf, formOf, costOf, rateOf, bonusOf, swordStats, enhance, saveForge, paintSword } from './forge.js?v=mxdazold';
 
 const $ = (sel) => document.querySelector(sel);
 const hex = (c) => '#' + c.toString(16).padStart(6, '0');
@@ -30,7 +30,8 @@ export function createHud(g, actions) {
   function hide() { menu.className = ''; menu.innerHTML = ''; }
 
   const F = actions.forge; // 대장간 진행 상태 (main이 불러 둠)
-  const swordName = (lv, path = F.path) => `+${lv} ${FORMS[formOf(lv, path)].name}`;
+  const curForm = (lv = F.lv) => (F.hidden && F.unlocked.includes(F.hidden) ? hiddenSword(F.hidden).form : formOf(lv, F.path));
+  const swordName = (lv) => `+${lv} ${FORMS[curForm(lv)].name}`;
   function title() {
     mode = 'title'; const dex = Object.keys(loadDex()).length;
     show(`<div class="panel title">
@@ -49,8 +50,8 @@ export function createHud(g, actions) {
   // ---- 대장간: 검혼으로 검 강화 ----------------------------------------------------------------------------------
   function forge(back, msg = '') {
     const prevMode = mode; mode = 'forge';
-    const lv = F.lv, t = tierOf(lv), fi = formOf(lv, F.path), X = FORMS[fi], st = swordStats(lv, F.path, F.dye), max = lv >= MAX_LV;
-    const cost = costOf(lv), rate = bonusOf(F), base = rateOf(lv), nf = max ? null : FORMS[formOf(lv + 1, F.path)];
+    const lv = F.lv, t = tierOf(lv), fi = curForm(lv), X = FORMS[fi], st = swordStats(lv, F.path, F.dye, F.hidden), max = lv >= MAX_LV, dexN = Object.keys(loadDex()).length;
+    const cost = costOf(lv), rate = bonusOf(F), base = rateOf(lv), nf = max || F.hidden ? X : FORMS[formOf(lv + 1, F.path)];
     const c = (n) => '#' + n.toString(16).padStart(6, '0');
     const formCell = (i) => { const Y = FORMS[i], reached = t >= Y.stage, mine = !Y.path || Y.path === F.path;
       return `<div class="tier ${reached && mine ? 'on' : reached ? 'alt' : ''} ${i === fi ? 'cur' : ''}"><canvas data-t="${i}"></canvas><b>+${Y.lv} ${esc(Y.name)}</b><span>${esc(Y.perk)}</span></div>`; };
@@ -64,6 +65,11 @@ export function createHud(g, actions) {
       <div class="tiers">${[0, 1, 2, 3, 4, 5, 6, 7, 8].map(formCell).join('')}</div>
       <div class="dyes"><span>검 색</span>${DYES.map((D) => { const open = F.total >= D.need; const sw = D.b != null ? `linear-gradient(90deg,${c(D.d)},${c(D.b)},${c(D.e)})` : `linear-gradient(90deg,${c(X.pal.d)},${c(X.pal.b)},${c(X.pal.e)})`;
         return `<button class="dye ${F.dye === D.key ? 'sel' : ''}" data-d="${D.key}" ${open ? '' : 'disabled'} title="${open ? '' : `검혼을 누적 ${D.need} 모으면 열림`}"><i style="background:${sw}"></i>${esc(D.name)}${open ? '' : `<small>누적 ${D.need}</small>`}</button>`; }).join('')}</div>
+      <h3 class="hsh">히든 검 <small>${F.unlocked.length} / ${HIDDEN_SWORDS.length} — 여러 판을 거듭하면 열린다</small></h3>
+      <div class="tiers hsw">${HIDDEN_SWORDS.map((H) => { const Y = FORMS[H.form], open = F.unlocked.includes(H.key), [cur, need] = H.prog(F, dexN);
+        return `<div class="tier ${open ? 'on' : ''} ${F.hidden === H.key ? 'cur' : ''}"><canvas data-t="${H.form}"></canvas>
+          <b>${open ? esc(Y.name) : '???'}</b><span>${open ? esc(Y.perk) : `${esc(H.hint)} — ${Math.min(cur, need).toLocaleString('ko-KR')}/${need.toLocaleString('ko-KR')}${H.extra ? ' · ' + esc(H.extra(F)) : ''}`}</span>
+          ${open ? `<button class="heq" data-h="${H.key}">${F.hidden === H.key ? '해제' : '장착'}</button>` : ''}</div>`; }).join('')}</div>
       <div class="fnext">${max ? '최대 강화 — 천하에 하나뿐인 검' : `다음 +${lv + 1}${nf !== X ? ` → <b>${esc(nf.name)}</b>(으)로 모습이 바뀐다` : ''}<br>
         비용 검혼 <b>${cost}</b> · 성공 <b>${Math.round(rate * 100)}%</b>${F.fails ? ` <span class="dim">(기본 ${Math.round(base * 100)}% + 장인의 기운 ${F.fails}회)</span>` : ''}`}</div>
       <div class="fsouls">보유 검혼 <b>${F.souls.toLocaleString('ko-KR')}</b> <span class="dim">(누적 ${F.total.toLocaleString('ko-KR')})</span></div>
@@ -72,6 +78,7 @@ export function createHud(g, actions) {
       <p class="dim small">검혼은 적을 쓰러뜨리면 나온다 (보스는 많이). 죽어도 모은 검혼은 남는다. 실패해도 단계는 내려가지 않고, 실패할수록 다음 확률이 오른다.</p></div>`, 'dark');
     paintSword($('#fcv'), fi, 6, F.dye);
     menu.querySelectorAll('.tiers canvas').forEach((cv) => paintSword(cv, +cv.dataset.t, 2, +cv.dataset.t === fi ? F.dye : 'base'));
+    menu.querySelectorAll('.heq').forEach((b) => b.onclick = () => { F.hidden = F.hidden === b.dataset.h ? null : b.dataset.h; save(); actions.sound(F.hidden ? 'parry' : 'swing'); again(F.hidden ? `<div class="ok">${esc(FORMS[hiddenSword(F.hidden).form].name)}을(를) 들었다</div>` : ''); });
     const again = (m = '') => { mode = prevMode; forge(back, m); };
     const save = () => { saveForge(F); actions.applySword(); };
     menu.querySelectorAll('.path').forEach((b) => b.onclick = () => { if (F.path === b.dataset.p) return; F.path = b.dataset.p; save(); actions.sound('swing'); again(lv >= 9 ? `<div class="ok">${esc(FORMS[formOf(lv, F.path)].name)}(으)로 다시 벼려졌다</div>` : ''); });
@@ -82,10 +89,10 @@ export function createHud(g, actions) {
       const anvil = menu.querySelector('.anvil'); anvil.classList.add('hammer');
       actions.sound('hit'); setTimeout(() => actions.sound('hit'), 220);
       setTimeout(() => {
-        const was = formOf(F.lv, F.path), res = enhance(F); save();
+        const was = curForm(), res = enhance(F); save();
         let m;
         if (res.ok) {
-          const nt = formOf(F.lv, F.path);
+          const nt = curForm();
           m = nt !== was ? `<div class="ok big">검이 모습을 바꾼다! — ${esc(FORMS[nt].name)}</div><div>${esc(FORMS[nt].perk)}</div>` : `<div class="ok">강화 성공! +${F.lv}</div>`;
           actions.sound(nt !== was ? 'hidden' : 'parry');
         } else { m = `<div class="bad">강화 실패… 장인의 기운이 쌓였다 (다음 ${Math.round(bonusOf(F) * 100)}%)</div>`; actions.sound('hurt'); }
@@ -173,6 +180,7 @@ export function createHud(g, actions) {
     show(`<div class="panel ${win ? 'win' : ''}"><h2>${win ? '천하 평정' : '쓰러졌다'}</h2>
       <p class="sub">${win ? '검 한 자루로 다섯 땅을 모두 평정했다.' : `${g.stage}장 · ${esc(STAGES[g.stage - 1].name)}에서`}</p>
       <table class="stats"><tr><td>처치</td><td>${g.kills}</td></tr><tr><td>최대 연타</td><td>${p.maxCombo}</td></tr><tr><td>모은 검혼</td><td>${g.runSouls} <span class="dim">(보유 ${F.souls})</span></td></tr></table>
+      ${g.newHidden?.length ? `<div class="newhs">히든 검 해금: ${g.newHidden.map((k) => `<b>${esc(FORMS[hiddenSword(k).form].name)}</b>`).join(', ')} — 대장간에서 장착</div>` : ''}
       ${g.hiddenSpec ? hiddenCard(g.hiddenSpec) : ''}
       <div class="btns"><button id="bAgain" class="big">다시 출정</button><button id="bForge">대장간</button><button id="bTitle">타이틀로</button></div></div>`, 'dark');
     $('#bAgain').onclick = () => { hide(); mode = 'play'; actions.start(); };
@@ -186,6 +194,7 @@ export function createHud(g, actions) {
   }
   function onEvent(name, d) {
     if (name === 'banner') showBanner(d.title, d.sub, d.boss);
+    else if (name === 'hsword') { const Y = FORMS[hiddenSword(d).form]; showBanner(`히든 검 해금 — ${Y.name}`, `대장간에서 장착할 수 있다 · ${Y.perk}`, true); }
     else if (name === 'infuse') { if (!g.lab) showBanner(`검에 ${ELEMS[d.main].name}의 기운이 깃들었다`, `평타에도 ${ELEMS[d.main].kr} 효과 — ${ELEMS[d.main].desc}`); }
     else if (name === 'stage') showBanner(`제${d}장 · ${STAGES[d - 1].name}`, d === 1 ? '검 한 자루로 세상을 평정하라' : '다음 땅으로');
     else if (name === 'offer') offer(d);

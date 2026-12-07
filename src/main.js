@@ -1,10 +1,10 @@
 // main.js — pixelcore 앱 하나, 장면 하나. 입력 → sim → 그리기.
 import { createApp, registerSynthAlias } from '../engine/pixelcore.js';
-import { createSim, W, H } from './sim.js?v=mxdal1vm';
-import { bakeStage, envFor, ambFor, rampForEnemy, drawPlayer, drawEnemy, drawProjs, drawFx, drawHidden, drawWorldText, drawWorldText2d, disintegrate } from './render.js?v=mxdal1vm';
-import { startFallback } from './fallback.js?v=mxdal1vm';
-import { createHud } from './hud.js?v=mxdal1vm';
-import { loadForge, saveForge } from './forge.js?v=mxdal1vm';
+import { createSim, W, H } from './sim.js?v=mxdazold';
+import { bakeStage, envFor, ambFor, rampForEnemy, drawPlayer, drawEnemy, drawProjs, drawFx, drawHidden, drawWorldText, drawWorldText2d, disintegrate } from './render.js?v=mxdazold';
+import { startFallback } from './fallback.js?v=mxdazold';
+import { createHud, loadDex } from './hud.js?v=mxdazold';
+import { loadForge, saveForge, checkUnlocks } from './forge.js?v=mxdazold';
 
 const KEYS = {
   ArrowLeft: ['left'], KeyA: ['left'], ArrowRight: ['right'], KeyD: ['right'], ArrowUp: ['up'], KeyW: ['up'], ArrowDown: ['down'], KeyS: ['down'],
@@ -35,6 +35,20 @@ const g = createSim({
   event(name, d) {
     sound(name, d); hud?.onEvent(name, d); if (name === 'kill') disintegrate(g, d);
     if (name === 'soul') { forge.souls += d; forge.total += d; const now = performance.now(); if (now - saveT > 1500) { saveT = now; saveForge(forge); } }
+    // 여러 판에 걸친 기록 → 히든 검 해금
+    const S = forge.stats;
+    if (!g.lab) {
+      if (name === 'parry') S.parries++;
+      else if (name === 'kill' && !d.type.startsWith('dummy')) S.kills++;
+      else if (name === 'dead') { S.deaths++; S.runs++; }
+      else if (name === 'victory') { S.clears++; S.runs++; }
+      else if (name === 'infuse' && !S.elems.includes(d.main)) S.elems.push(d.main);
+      if (['parry', 'kill', 'dead', 'victory', 'infuse', 'hiddenUnlocked'].includes(name)) {
+        const fresh = checkUnlocks(forge, Object.keys(loadDex()).length);
+        for (const k of fresh) { (g.newHidden ??= []).push(k); hud?.onEvent('hsword', k); sound('hidden'); }
+        if (fresh.length) saveForge(forge);
+      }
+    }
     if (name === 'dead' || name === 'victory') saveForge(forge);
   },
 });
@@ -99,10 +113,10 @@ try {
   document.body.classList.add('lite');
 }
 hud = createHud(g, {
-  start() { g.setSword(forge.lv, forge.path, forge.dye); g.startRun(); rebake(1); },
-  lab(ids) { g.setSword(forge.lv, forge.path, forge.dye); g.startLab(ids); rebake(1); },
+  start() { g.setSword(forge.lv, forge.path, forge.dye, forge.hidden); g.newHidden = []; g.startRun(); rebake(1); },
+  lab(ids) { g.setSword(forge.lv, forge.path, forge.dye, forge.hidden); g.startLab(ids); rebake(1); },
   quit() { saveForge(forge); quit(); }, sound, forge,
-  applySword() { g.setSword(forge.lv, forge.path, forge.dye); },
+  applySword() { g.setSword(forge.lv, forge.path, forge.dye, forge.hidden); },
 });
 let lastT = performance.now();
 (function hudLoop(t) { hud.sync(Math.min(0.1, (t - lastT) / 1000)); lastT = t; requestAnimationFrame(hudLoop); })(lastT);

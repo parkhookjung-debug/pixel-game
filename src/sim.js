@@ -1,8 +1,8 @@
 // sim.js — 전투와 스테이지 진행. 그리기와 DOM은 모른다: render.js가 이 상태를 읽어 그리고, hud.js가 메뉴를 띄운다.
 // 1/60초 고정 틱으로만 움직인다 (pixelcore의 app 루프가 update(dt)를 부른다).
-import { elemBurst, hitSpark, stepParts } from './pfx.js?v=mxdal1vm';
-import { SKILLS, ELEMS, ARCHS, genHidden } from './data.js?v=mxdal1vm';
-import { swordStats } from './forge.js?v=mxdal1vm';
+import { elemBurst, hitSpark, stepParts } from './pfx.js?v=mxdazold';
+import { SKILLS, ELEMS, ARCHS, genHidden } from './data.js?v=mxdazold';
+import { swordStats } from './forge.js?v=mxdazold';
 
 export const W = 384, H = 216;
 export const ARENA = { x0: 12, y0: 22, x1: W - 12, y1: H - 10 };
@@ -146,7 +146,7 @@ export function createSim(hooks = {}) {
   const P = () => g.player;
   g.after = (sec, fn) => g.timers.push({ t: sec, fn });
   /** 강화 수치를 검에 반영 (main이 대장간 상태로 부른다) */
-  g.setSword = (lv, path, dye) => { g.sword = swordStats(lv, path, dye); };
+  g.setSword = (lv, path, dye, hidden) => { g.sword = swordStats(lv, path, dye, hidden); };
 
   // ---- 입력 → 플레이어 -----------------------------------------------------------------------------------------
   function updatePlayer(dt, I) {
@@ -169,7 +169,7 @@ export function createSim(hooks = {}) {
       p.dashT = 0.13; p.dashCd = 0.55; p.invuln = Math.max(p.invuln, 0.2); p.dashAng = l ? Math.atan2(my, mx) : p.face; g.emit('dash');
     }
     // 평타: 누를 때마다 패링 창(0.14초)이 열린다. 꾹 누르면 연타는 계속되지만 패링 창은 새로 누를 때만.
-    if (I.attackPressed) { if (g.t - p.lastWin >= 0.26) { p.parryWin = p.parryMax = g.sword.counter ? 0.18 : 0.14; p.lastWin = g.t; } p.queued = true; }
+    if (I.attackPressed) { if (g.t - p.lastWin >= 0.26) { p.parryWin = p.parryMax = g.sword.parryWin; p.lastWin = g.t; } p.queued = true; }
     if (I.attackHeld) p.queued = true;
     if (p.swingT <= 0 && p.queued && p.recoil <= 0 && p.dashT <= 0) startSwing(p);
     if (p.swingT > 0) { p.swingT -= dt; swingHits(p); }
@@ -178,7 +178,7 @@ export function createSim(hooks = {}) {
     if (I.hiddenPressed) castHidden();
   }
   function startSwing(p) {
-    const spd = 1 + Math.min(p.combo, 150) / 300 + (p.buffT > 0 ? 0.6 : 0);
+    const spd = 1 + Math.min(p.combo, g.sword.speedCap) / 300 + (p.buffT > 0 ? 0.6 : 0);
     p.swingDur = 0.17 / spd; p.swingT = p.swingDur; p.swingIdx++; p.swingAng = p.face; p.swingHit = new Set(); p.queued = false;
     const sw = g.sword;
     p.thrust = p.swingIdx % 4 === 0; p.swingArc = p.thrust ? 0.45 : 1.25; p.swingReach = (p.thrust ? 36 : 26) + sw.reach * (p.thrust ? 1.3 : 1);
@@ -198,7 +198,7 @@ export function createSim(hooks = {}) {
       if (d > e.r + 4 && angDiff(p.swingAng, Math.atan2(e.y - p.y, e.x - p.x)) > p.swingArc) continue;
       p.swingHit.add(e);
       const sw = g.sword, crit = sw.crit > 0 && Math.random() < sw.crit;
-      const dmg = 7 * sw.dmg * (1 + Math.min(p.combo, 300) / 150) * (p.buffT > 0 ? 1.5 : 1) * (p.thrust ? 1.8 : 1) * (crit ? 2 : 1);
+      const dmg = 7 * sw.dmg * (1 + Math.min(p.combo, sw.comboCap) / 150) * (p.buffT > 0 ? 1.5 : 1) * (p.thrust ? 1.8 : 1) * (crit ? 2 : 1) * (sw.berserk && p.hp < p.maxHp * 0.3 ? 2 : 1);
       const a = Math.atan2(e.y - p.y, e.x - p.x);
       g.hitEnemy(e, dmg, { kx: Math.cos(a) * (p.thrust ? 120 : 50), ky: Math.sin(a) * (p.thrust ? 120 : 50), melee: true, crit });
       // 용린검(+12): 근처 다른 적에게 검영이 이어 벤다
@@ -212,11 +212,11 @@ export function createSim(hooks = {}) {
       if (sw.ruin && !e.dead && !e.boss && e.hp > 0 && e.hp < e.maxHp * 0.2 && !e.type.startsWith('dummy')) { e.hp = 0; g.floatText(e.x, e.y - 16, 'RUIN', 0xc040ff, 0.7); kill(e); }
       // 스킬 속성이 깃든 검: 평타에도 그 속성 효과가 가끔 터진다 (같은 속성 스킬이 많을수록 자주)
       const inf = g.infuse;
-      if (inf && !e.dead && Math.random() < 0.12 + 0.08 * inf.count) { applyElem(e, inf.main, dmg * 0.5, {}); elemBurst(g, inf.main, e.x, e.y - 4, 0.45); }
+      if (inf && !e.dead && Math.random() < 0.12 + 0.08 * inf.count + (sw.allElem ? 0.2 : 0)) { const el = sw.allElem ? inf.elems[Math.floor(Math.random() * inf.elems.length)] : inf.main; applyElem(e, el, dmg * 0.5, {}); elemBurst(g, el, e.x, e.y - 4, 0.45); }
       p.combo++; p.comboT = 1.6; p.maxCombo = Math.max(p.maxCombo, p.combo); gain(0.6);
     }
   }
-  const gain = (n) => { const p = P(); if (p.skills.every(Boolean)) p.gauge = Math.min(100, p.gauge + n * (g.sword.heaven ? 1.5 : 1)); };
+  const gain = (n) => { const p = P(); if (p.skills.every(Boolean)) p.gauge = Math.min(100, p.gauge + n * g.sword.gaugeMul); };
 
   // ---- 피격·패링·반사 ------------------------------------------------------------------------------------------
   g.canParry = (sx, sy) => {
@@ -234,7 +234,7 @@ export function createSim(hooks = {}) {
       let st = e.boss ? 0.55 * stag : 1.3 * stag;
       if (e.boss) { e.posture += 1; if (e.posture >= 3) { e.posture = 0; st = 2.4; e.groggy = 2.4; g.floatText(e.x, e.y - 22, 'GROGGY', 0xffe06a, 1.2); g.emit('groggy'); } }
       e.interrupt(st);
-      g.hitEnemy(e, 14 + Math.min(p.combo, 200) * 0.1, { parry: true });
+      g.hitEnemy(e, (14 + Math.min(p.combo, 200) * 0.1) * g.sword.parryMul, { parry: true });
       const mx = (p.x + e.x) / 2, my = (p.y + e.y) / 2;
       g.fx.push({ kind: 'parry', x: mx, y: my, t: 0, life: 0.35 });
       g.burst(mx, my, 0xffffff, 16, 140); g.burst(mx, my, 0xffe06a, 10, 100);
@@ -461,7 +461,7 @@ export function createSim(hooks = {}) {
     const want = h.t < start ? 0 : Math.min(nTicks, Math.floor(((h.t - start) / (D - start - 0.4)) * nTicks) + 1);
     while (h.ticks < want) {
       h.ticks++;
-      const last = h.ticks === nTicks, dmg = (h.spec.power / nTicks) * (last ? 3 : 1);
+      const last = h.ticks === nTicks, dmg = (h.spec.power / nTicks) * (last ? 3 : 1) * g.sword.hiddenMul;
       g.shake = Math.max(g.shake, last ? 8 : 3);
       for (const e of g.enemies) if (!e.dead) { const el = h.spec.elems[h.ticks % h.spec.elems.length]; g.hitEnemy(e, dmg, { elem: el, chained: true, quiet: !last }); if (last) e._quiet = 0; }
       g.emit(last ? 'hiddenEnd' : 'hiddenTick', h.ticks);
