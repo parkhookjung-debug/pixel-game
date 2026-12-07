@@ -5,7 +5,7 @@
 //   시작 무기의 녹슨 단검 → 기사의 장검 → 무협의 청강검(술 장식) → 다크 판타지의 대검(룬) → 용 무기(곡도·비늘) → 마지막 빛의 검(떠 있는 조각)
 // 특정 게임의 무기를 옮긴 것이 아니라, 아래 수치(길이·폭·코등이 모양·장식)로 픽셀을 절차적으로 찍는다.
 
-import { ELEMS } from './data.js?v=mxdb9fvf';
+import { ELEMS } from './data.js?v=mxdb9ryq';
 
 const mix = (a, b, t) => { const r = ((a >> 16) & 255) + (((b >> 16) & 255) - ((a >> 16) & 255)) * t, g = ((a >> 8) & 255) + (((b >> 8) & 255) - ((a >> 8) & 255)) * t, c = (a & 255) + ((b & 255) - (a & 255)) * t; return (Math.round(r) << 16) | (Math.round(g) << 8) | Math.round(c); };
 
@@ -84,13 +84,15 @@ FORMS.push({ run: 'taiji', name: '태극검', en: 'Taiji Blade', perk: '천도�
   L: 28, hw: 2, tip: 'point', guard: 'disk', gh: 4, grip: 6, pommel: 2, taiji: true, gem: true, glint: true,
   pal: { b: 0xe8e8f0, e: 0xffffff, d: 0x14121c, f: 0x2a2836, g: 0x2a2836, G: 0x14121c, j: 0xffffff, h: 0x1a1a22, H: 0xe8e8f0, p: 0xe8e8f0, o: 0x06060a, w: 0xffffff },
   game: { len: 15, w: 3, blade: 0x8a8a9a, edge: 0xffffff, guard: 0x2a2836, gw: 4, glow: 0xe8e8f0, trail: 0xe8e8f0 } });
+/** 속성검 평타 효과 설명 */
+const ELEM_HIT = ['불태운다', '둔화시킨다', '번개가 주변 적 2명에게 튄다', '적을 밀쳐낸다', '적을 잠시 기절시킨다', '독을 쌓는다', '체력을 회복한다', '빈사의 적을 처형한다', '피해 +25%', '스킬 재사용 대기 0.15초 감소'];
 const ELEM_SHAPE = [
   { curve: -2, serrate: 1, guard: 'wing' }, { hw: 1, L: 28, guard: 'halo', glint: true, fuller: true }, { cracks: true, guard: 'spiky' }, { hw: 1, L: 30, curve: -1, guard: 'wing' },
   { tip: 'clip', runes: true, guard: 'cross', caps: true }, { serrate: 2, curve: -2, guard: 'horn' }, { fuller: true, glint: true, guard: 'halo' }, { cracks: true, guard: 'horn' },
   { curve: -3, serrate: 1, guard: 'spiky' }, { float: true, cracks: true, guard: 'wing' },
 ];
 ELEMS.forEach((E, i) => { const R = E.ramp; FORMS.push({ elemSword: i, name: `${E.name}검`, en: `${E.key[0].toUpperCase()}${E.key.slice(1)} Blade`,
-  perk: `평타마다 ${E.kr} 효과(${E.desc}), ${E.name} 스킬 피해 +30%`,
+  perk: `평타마다 ${ELEM_HIT[i]}, ${E.name} 스킬 피해 +30%`,
   L: 26, hw: 2, tip: 'point', guard: 'cross', gh: 4, grip: 6, pommel: 2, gem: true, ...ELEM_SHAPE[i],
   pal: { b: R[2], e: R[4], d: R[0], f: R[3], r: R[4], s: R[1], R: R[1], g: R[1], G: R[0], j: R[4], h: 0x1a1218, H: R[1], p: R[1], o: mix(0x000000, R[0], 0.4), w: 0xffffff },
   game: { len: 15, w: 3, blade: R[2], edge: R[4], guard: R[1], gw: 4, glow: R[3], trail: R[3] } }); });

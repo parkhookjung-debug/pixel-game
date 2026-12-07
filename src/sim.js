@@ -1,8 +1,8 @@
 // sim.js — 전투와 스테이지 진행. 그리기와 DOM은 모른다: render.js가 이 상태를 읽어 그리고, hud.js가 메뉴를 띄운다.
 // 1/60초 고정 틱으로만 움직인다 (pixelcore의 app 루프가 update(dt)를 부른다).
-import { elemBurst, hitSpark, stepParts } from './pfx.js?v=mxdb9fvf';
-import { SKILLS, ELEMS, ARCHS, genHidden } from './data.js?v=mxdb9fvf';
-import { swordStats } from './forge.js?v=mxdb9fvf';
+import { elemBurst, hitSpark, stepParts } from './pfx.js?v=mxdb9ryq';
+import { SKILLS, ELEMS, ARCHS, genHidden } from './data.js?v=mxdb9ryq';
+import { swordStats } from './forge.js?v=mxdb9ryq';
 
 export const W = 384, H = 216;
 export const ARENA = { x0: 12, y0: 22, x1: W - 12, y1: H - 10 };
@@ -212,6 +212,8 @@ export function createSim(hooks = {}) {
       if (sw.ruin && !e.dead && !e.boss && e.hp > 0 && e.hp < e.maxHp * 0.2 && !e.type.startsWith('dummy')) { e.hp = 0; g.floatText(e.x, e.y - 16, 'RUIN', 0xc040ff, 0.7); kill(e); }
       // 스킬 속성이 깃든 검: 평타에도 그 속성 효과가 가끔 터진다 (같은 속성 스킬이 많을수록 자주)
       // 속성검: 매 타격 그 속성 효과
+      if (sw.elemSword === 8 && !e.dead) g.hitEnemy(e, dmg * 0.25, { quiet: true }); // 혈월검: 피해 +25%
+      if (sw.elemSword === 9) for (let k = 0; k < 5; k++) p.cds[k] = Math.max(0, p.cds[k] - 0.15); // 허공검: 스킬 재사용 단축
       if (sw.elemSword != null && !e.dead) { applyElem(e, sw.elemSword, dmg * 0.5, {}); if (Math.random() < 0.5) elemBurst(g, sw.elemSword, e.x, e.y - 4, 0.4); }
       const inf = sw.elemSword != null ? null : g.infuse;
       if (inf && !e.dead && Math.random() < 0.12 + 0.08 * inf.count + (sw.allElem ? 0.2 : 0)) { const el = sw.allElem ? inf.elems[Math.floor(Math.random() * inf.elems.length)] : inf.main; applyElem(e, el, dmg * 0.5, {}); elemBurst(g, el, e.x, e.y - 4, 0.45); }
