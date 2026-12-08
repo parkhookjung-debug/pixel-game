@@ -25,6 +25,9 @@ while (t < 60 * 60 * 40 && g.state !== 'dead') {
   const press = [0, 1, 2, 3, 4].map(() => Math.random() < 0.02);
   press.forEach((v, i) => { if (v && hold[i] <= 0) hold[i] = Math.floor(Math.random() * 70); else hold[i]--; }); // 스킬 키를 무작위 시간 동안 누르고 있다
   const I = { skill: press, skillDown: hold.map((h) => h > 0), aim: e ? [e.x, e.y] : null, attackPressed: Math.random() < 0.3, attackHeld: true, dashPressed: false, hiddenPressed: p.gauge >= 100 };
+  // 봇의 마우스 클릭: 가까이 날아오는 적 탄을 가끔 정확히 클릭한다 (튕겨내기)
+  const shot = g.projs.find((b) => b.hostile && Math.hypot(b.x - p.x, b.y - p.y) < 60);
+  if (shot && Math.random() < 0.08) I.click = [shot.x, shot.y - 6];
   if (e) { const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy); I.right = dx > 10; I.left = dx < -10; I.down = dy > 10; I.up = dy < -10; if (d < 16) I.right = I.left = I.up = I.down = false; }
   if (I.hiddenPressed && g.hiddenSpec) hiddenCasts++;
   g.update(1 / 60, I); t++;

@@ -1,10 +1,10 @@
 // main.js — pixelcore 앱 하나, 장면 하나. 입력 → sim → 그리기.
 import { createApp, registerSynthAlias } from '../engine/pixelcore.js';
-import { createSim, W, H } from './sim.js?v=mxdlann0';
-import { bakeStage, envFor, ambFor, rampForEnemy, drawPlayer, drawEnemy, drawProjs, drawFx, drawHidden, drawWorldText, drawWorldText2d, disintegrate } from './render.js?v=mxdlann0';
-import { startFallback } from './fallback.js?v=mxdlann0';
-import { createHud, loadDex } from './hud.js?v=mxdlann0';
-import { loadForge, saveForge, checkUnlocks, swordOptions } from './forge.js?v=mxdlann0';
+import { createSim, W, H } from './sim.js?v=mxer7rc6';
+import { bakeStage, envFor, ambFor, rampForEnemy, drawPlayer, drawEnemy, drawProjs, drawFx, drawHidden, drawWorldText, drawWorldText2d, disintegrate } from './render.js?v=mxer7rc6';
+import { startFallback } from './fallback.js?v=mxer7rc6';
+import { createHud, loadDex } from './hud.js?v=mxer7rc6';
+import { loadForge, saveForge, checkUnlocks, swordOptions } from './forge.js?v=mxer7rc6';
 
 const KEYS = {
   ArrowLeft: ['left'], KeyA: ['left'], ArrowRight: ['right'], KeyD: ['right'], ArrowUp: ['up'], KeyW: ['up'], ArrowDown: ['down'], KeyS: ['down'],
@@ -74,7 +74,7 @@ const scene = {
     g.update(dt, {
       left: I.down('left'), right: I.down('right'), up: I.down('up'), down: I.down('down'), aim,
       attackPressed: I.pressed('attack') || !!P?.pressed, attackHeld: I.down('attack') || !!P?.down,
-      dashPressed: I.pressed('dash'), hiddenPressed: I.pressed('hidden'),
+      dashPressed: I.pressed('dash'), hiddenPressed: I.pressed('hidden'), click: P?.pressed && aim ? aim : null,
       skill: [I.pressed('s1'), I.pressed('s2'), I.pressed('s3'), I.pressed('s4'), I.pressed('s5')], skillDown: [I.down('s1'), I.down('s2'), I.down('s3'), I.down('s4'), I.down('s5')],
     });
     rebake(g.stage);

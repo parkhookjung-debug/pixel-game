@@ -1,8 +1,8 @@
 // sim.js — 전투와 스테이지 진행. 그리기와 DOM은 모른다: render.js가 이 상태를 읽어 그리고, hud.js가 메뉴를 띄운다.
 // 1/60초 고정 틱으로만 움직인다 (pixelcore의 app 루프가 update(dt)를 부른다).
-import { elemBurst, hitSpark, stepParts } from './pfx.js?v=mxdlann0';
-import { SKILLS, ELEMS, ARCHS, genHidden } from './data.js?v=mxdlann0';
-import { swordStats } from './forge.js?v=mxdlann0';
+import { elemBurst, hitSpark, stepParts } from './pfx.js?v=mxer7rc6';
+import { SKILLS, ELEMS, ARCHS, genHidden } from './data.js?v=mxer7rc6';
+import { swordStats } from './forge.js?v=mxer7rc6';
 
 export const W = 384, H = 216;
 export const ARENA = { x0: 12, y0: 22, x1: W - 12, y1: H - 10 };
@@ -154,6 +154,10 @@ export function createSim(hooks = {}) {
   function updatePlayer(dt, I) {
     const p = P();
     if (I.aim) p.face = Math.atan2(I.aim[1] - p.y, I.aim[0] - p.x);
+    p.aim = I.aim ? [I.aim[0], I.aim[1]] : null; // 마우스가 가리키는 곳 (스킬이 겨냥한다)
+    // 마우스 클릭 자리: 0.12초 동안 그 자리를 지나는 적 탄을 되돌려 보낸다 (튕겨내기는 정확히 클릭해야 한다)
+    p.clickT = Math.max(0, (p.clickT ?? 0) - dt);
+    if (I.click) { p.click = [I.click[0], I.click[1]]; p.clickT = 0.12; g.fx.push({ kind: 'click', x: I.click[0], y: I.click[1] + 6, t: 0, life: 0.2 }); }
     const hadShield = p.shieldT > 0;
     for (const k of ['parryWin', 'dashCd', 'invuln', 'recoil', 'buffT', 'shieldT', 'hurtT']) p[k] = Math.max(0, p[k] - dt);
     if (hadShield && p.shieldT <= 0) shieldBurst();
@@ -284,7 +288,8 @@ export function createSim(hooks = {}) {
       if (b.life <= 0) { if (!b.hostile && !b.ended) { b.ended = true; projEnd(b); } continue; }
       if (b.hostile) {
         const d = hyp(b.x - p.x, b.y - p.y);
-        if (d < p.r + b.r + 22 && g.canParry(b.x, b.y)) {
+        const clicked = p.clickT > 0 && d < 110 && hyp(b.x - p.click[0], b.y - (p.click[1] + 6)) < b.r + 8;
+        if ((p.shieldT > 0 && d < p.r + b.r + 22) || clicked) {
           // 튕겨내기: 원거리 공격은 되돌려 보내지만 내 평타(연타)는 끊긴다 (검막 중에는 안 끊김)
           let tgt = b.owner && !b.owner.dead ? b.owner : nearest(b.x, b.y);
           const sp = hyp(b.vx, b.vy) * 1.7, a = tgt ? Math.atan2(tgt.y - b.y, tgt.x - b.x) : Math.atan2(-b.vy, -b.vx);
@@ -481,7 +486,7 @@ export function createSim(hooks = {}) {
         const k0 = key === 'wave' ? 'charge' : 'aim', max = key === 'wave' ? 1.2 : 1.6;
         if (pressed && st[k0] == null && p.cds[i] <= 0) st[k0] = 0;
         if (st[k0] != null) {
-          if (down && st[k0] < max) { st[k0] += dt; if (key === 'wave') p.charging = { i, k: Math.min(1, st[k0] / 0.9), elem: sk.elem }; else { const d = 40 + 110 * Math.min(1, st[k0] / 0.9); p.aiming = { i, x: p.x + Math.cos(p.face) * d, y: p.y + Math.sin(p.face) * d, rad: 50 * (EK(sk.elem) === 'wind' ? 1.3 : 1), elem: sk.elem }; } }
+          if (down && st[k0] < max) { st[k0] += dt; if (key === 'wave') p.charging = { i, k: Math.min(1, st[k0] / 0.9), elem: sk.elem }; else { const [x, y] = p.aim ? aimPt(160, 60) : aimPt(0, 40 + 110 * Math.min(1, st[k0] / 0.9)); p.aiming = { i, x, y, rad: 50 * (EK(sk.elem) === 'wind' ? 1.3 : 1), elem: sk.elem }; } }
           else { const h = st[k0]; st[k0] = null; castSkill(i, { hold: h }); }
         }
         continue;
@@ -497,6 +502,9 @@ export function createSim(hooks = {}) {
       castSkill(i, {});
     }
   }
+  /** 마우스가 가리키는 자리 (플레이어에서 max 안쪽으로), 마우스가 없으면 바라보는 쪽 def 거리 */
+  const aimPt = (max, def) => { const p = P(); if (p.aim) { const dx = p.aim[0] - p.x, dy = p.aim[1] - p.y, d = hyp(dx, dy) || 1, k = Math.min(1, max / d); return [p.x + dx * k, p.y + dy * k]; } return [p.x + Math.cos(p.face) * def, p.y + Math.sin(p.face) * def]; };
+  const byAim = (list) => { const [ax, ay] = aimPt(400, 60); return list.sort((u, v) => hyp(u.x - ax, u.y - ay) - hyp(v.x - ax, v.y - ay)); };
   const mulOf = (sk) => (EK(sk.elem) === 'blood' ? 1.4 : 1) * (g.sword.elemSword === sk.elem ? 1.3 : 1);
   function dash(sk, i) {
     const p = P(), el = sk.elem, m = mulOf(sk), rm = EK(el) === 'wind' ? 1.3 : 1, a0 = p.face;
@@ -512,7 +520,7 @@ export function createSim(hooks = {}) {
   function launchOrbit(f) {
     const p = P(), used = new Set();
     for (let k = 0; k < f.n; k++) {
-      const a = f.t * 7 + (k / f.n) * TAU, sx = f.x + Math.cos(a) * f.rad, sy = f.y + Math.sin(a) * f.rad, t = nearest(sx, sy, used);
+      const a = f.t * 7 + (k / f.n) * TAU, sx = f.x + Math.cos(a) * f.rad, sy = f.y + Math.sin(a) * f.rad, [ax, ay] = aimPt(400, 60), t = nearest(ax, ay, used); // 마우스 쪽 적에게
       if (t) used.add(t);
       g.projs.push({ x: sx, y: sy, vx: Math.cos(a + 1.57) * 120, vy: Math.sin(a + 1.57) * 120, r: 5, dmg: f.dmg * 2.6, hostile: false, pierce: false, life: 1.2, kind: 'flyblade', elem: f.elem, home: true, tgt: t, hitAfter: true, skill: true });
     }
@@ -531,18 +539,18 @@ export function createSim(hooks = {}) {
       case 'spin': st.spin = { kind: 'spin', style: E, follow: true, x: p.x, y: p.y, rad: 44 * rm, t: 0, life: 0.5, tick: 0.16, next: 0, dmg: 15 * m, elem: el }; g.fx.push(st.spin); break;
       case 'dash': st.left = 2; st.win = 0.8; dash(sk, i); break;
       case 'strike': {
-        const list = g.enemies.filter((e) => !e.dead).sort((u, v) => hyp(u.x - p.x, u.y - p.y) - hyp(v.x - p.x, v.y - p.y)).slice(0, 5);
-        if (!list.length) { drop(el, p.x + Math.cos(a0) * 50, p.y + Math.sin(a0) * 50, 30 * m, 14 * rm); break; }
+        const list = byAim(g.enemies.filter((e) => !e.dead)).slice(0, 5); // 마우스에 가까운 적부터
+        if (!list.length) { const [x, y] = aimPt(140, 50); drop(el, x, y, 30 * m, 14 * rm); break; }
         st.marks = { kind: 'marks', list, t: 0, life: 3, dmg: 30 * m, rad: 14 * rm, elem: el, fire: false }; g.fx.push(st.marks); break;
       }
       case 'shield': p.shieldT = E === 'wind' ? 3.2 : 2.5; p.shieldN = 0; p.shieldSk = { el, m, rm, style: E }; g.fx.push({ kind: 'shield', follow: true, x: p.x, y: p.y, t: 0, life: p.shieldT, elem: el }); break;
       case 'orbit': st.orbit = { kind: 'orbit', style: E, follow: true, x: p.x, y: p.y, rad: 26 * rm, t: 0, life: 5, n: 3, dmg: 9 * m, elem: el, cool: new Map() }; g.fx.push(st.orbit); break;
       case 'rain': {
-        const d = 40 + 110 * Math.min(1, (o.hold ?? 0) / 0.9), cx = p.x + Math.cos(a0) * d, cy = p.y + Math.sin(a0) * d;
+        const [cx, cy] = p.aim ? aimPt(160, 60) : aimPt(0, 40 + 110 * Math.min(1, (o.hold ?? 0) / 0.9)); // 마우스 자리에 쏟아진다
         for (let k = 0; k < 14; k++) { const r = Math.sqrt(Math.random()) * 50 * rm, a = Math.random() * TAU; drop(el, cx + Math.cos(a) * r, cy + Math.sin(a) * r, 14 * m, 11, { delay: k * 0.06, small: true }); }
         break;
       }
-      case 'chain': g.fx.push({ kind: 'chain', t: 0, life: 0.75, hops: 6, done: new Set(), next: 0, dmg: 24 * m, elem: el, pts: [[p.x, p.y]], fin: false }); p.invuln = Math.max(p.invuln, 0.75); break;
+      case 'chain': g.fx.push({ kind: 'chain', first: byAim(g.enemies.filter((e) => !e.dead))[0], t: 0, life: 0.75, hops: 6, done: new Set(), next: 0, dmg: 24 * m, elem: el, pts: [[p.x, p.y]], fin: false }); p.invuln = Math.max(p.invuln, 0.75); break;
       case 'buff': p.buffT = 5; p.buffEl = el; p.buffM = m; p.buffN = 0; g.fx.push({ kind: 'aura', follow: true, x: p.x, y: p.y, t: 0, life: 5, elem: el }); break;
     }
   }
@@ -618,7 +626,7 @@ export function createSim(hooks = {}) {
       } else if (f.kind === 'chain') {
         if (f.t >= f.next && f.done.size < f.hops) {
           f.next += 0.085;
-          const e = nearest(p.x, p.y, f.done);
+          const e = f.first && !f.first.dead && !f.done.size ? f.first : nearest(p.x, p.y, f.done); // 첫 상대는 마우스에 가장 가까운 적
           if (e) { f.done.add(e); f.last = e; p.x = clamp(e.x - Math.cos(p.face) * 8, ARENA.x0 + 6, ARENA.x1 - 6); p.y = clamp(e.y - Math.sin(p.face) * 8, ARENA.y0 + 6, ARENA.y1 - 6); f.pts.push([e.x, e.y]); g.hitEnemy(e, f.dmg, { elem: f.elem }); g.emit('swing', true); }
           else f.done.add({});
         } else if (f.done.size >= f.hops && !f.fin) {

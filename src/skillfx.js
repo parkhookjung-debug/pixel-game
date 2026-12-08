@@ -5,8 +5,8 @@
 //   몸 주위     불꽃 고리 · 얼음 가시 원 · 전격 구체 · 회오리 · 충격파 · 독안개 · 빛살 · 소용돌이 · 피의 칼날 · 글리치
 // 판정은 sim.js가 하고 여기서는 g.projs / g.fx를 읽어 그리기만 한다. render.js가 부른다.
 import { hexToLinear } from '../engine/pixelcore.js';
-import { ELEMS } from './data.js?v=mxdlann0';
-import { part, trail } from './pfx.js?v=mxdlann0';
+import { ELEMS } from './data.js?v=mxer7rc6';
+import { part, trail } from './pfx.js?v=mxer7rc6';
 
 const TAU = Math.PI * 2;
 const rnd = (s, i) => { const v = Math.sin(s * 12.9898 + i * 78.233) * 43758.5453; return v - Math.floor(v); };
@@ -304,6 +304,7 @@ export function drawSkillFx(r, g, f) {
   const fx = r.fx, E = f.elem != null ? ELEMS[f.elem].ramp : null, k = f.t / f.life;
   switch (f.kind) {
     case 'pillar': pillar(r, g, f, E); return true;
+    case 'click': fx.style(ADD); fx.ring(f.x, f.y - 6, 3 + k * 7, 1, 0x9ae6ff, 0.8 * (1 - k)); fx.pixel(Math.round(f.x), Math.round(f.y - 6), 0xffffff, 1 - k); return true;
     case 'spin': ring(r, g, f, E); return true;
     case 'zone': {
       const a = Math.min(1, f.t / 0.15) * Math.min(1, (f.life - f.t) / 0.35), key = ELEMS[f.elem].key, R = f.rad;

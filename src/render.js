@@ -4,12 +4,12 @@ import {
   bakeScene, Z, rampFrom, buildPalette, registerPalette, hexToLinear,
   shapeRect, shapeBlob, formFlat, formRelief, patternOf, paintSurface, font, scaleFont, FONT_BOLD, FONT_UI,
 } from '../engine/pixelcore.js';
-import { ELEMS, ARCHS } from './data.js?v=mxdlann0';
-import { SPRITES, drawSprite, spritePixels } from './sprites.js?v=mxdlann0';
-import { drawParts, trail, part, elemBurst } from './pfx.js?v=mxdlann0';
-import { W, H, ARENA } from './sim.js?v=mxdlann0';
-import { FORMS, DYES, dyeOf } from './forge.js?v=mxdlann0';
-import { drawSkillProj, drawSkillFx, drawSkillUI } from './skillfx.js?v=mxdlann0';
+import { ELEMS, ARCHS } from './data.js?v=mxer7rc6';
+import { SPRITES, drawSprite, spritePixels } from './sprites.js?v=mxer7rc6';
+import { drawParts, trail, part, elemBurst } from './pfx.js?v=mxer7rc6';
+import { W, H, ARENA } from './sim.js?v=mxer7rc6';
+import { FORMS, DYES, dyeOf } from './forge.js?v=mxer7rc6';
+import { drawSkillProj, drawSkillFx, drawSkillUI } from './skillfx.js?v=mxer7rc6';
 
 const TAU = Math.PI * 2;
 

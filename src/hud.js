@@ -1,8 +1,8 @@
 // hud.js — 한국어가 필요한 화면(HUD, 메뉴, 스킬 카드, 히든 스킬 이름)은 DOM으로 그린다.
 // pixelcore의 비트맵 폰트는 ASCII만 있어서, 게임 화면 위 숫자·영문 알림만 캔버스에 그린다.
-import { SKILLS, ELEMS, ARCHS, genHidden, C100_5 } from './data.js?v=mxdlann0';
-import { STAGES } from './sim.js?v=mxdlann0';
-import { FORMS, PATHS, DYES, HIDDEN_SWORDS, hiddenSword, MAX_LV, tierOf, formOf, costOf, rateOf, bonusOf, swordStats, enhance, saveForge, paintSword } from './forge.js?v=mxdlann0';
+import { SKILLS, ELEMS, ARCHS, genHidden, C100_5 } from './data.js?v=mxer7rc6';
+import { STAGES } from './sim.js?v=mxer7rc6';
+import { FORMS, PATHS, DYES, HIDDEN_SWORDS, hiddenSword, MAX_LV, tierOf, formOf, costOf, rateOf, bonusOf, swordStats, enhance, saveForge, paintSword } from './forge.js?v=mxer7rc6';
 
 const $ = (sel) => document.querySelector(sel);
 const hex = (c) => '#' + c.toString(16).padStart(6, '0');
@@ -109,7 +109,8 @@ export function createHud(g, actions) {
       <tr><td>이동</td><td>WASD / 방향키</td></tr>
       <tr><td>평타</td><td>마우스 왼쪽 / J — 누를수록, 꾹 누르면 끝없이 연타. 마우스 쪽으로 벤다</td></tr>
       <tr><td>패링</td><td>적 머리 위에 <b class="w">흰 별(!)</b>이 뜨는 순간 평타를 <b>새로</b> 누르면 근접 공격을 패링: 적의 공격(연속기 전체)이 끊긴다</td></tr>
-      <tr><td>튕겨내기</td><td>날아오는 화살·마탄에 맞춰 평타를 누르면 쏜 적에게 되돌려 보낸다. 대신 <b>내 연타가 끊긴다</b></td></tr>
+      <tr><td>튕겨내기</td><td>날아오는 화살·마탄을 <b>마우스로 정확히 클릭</b>하면 쏜 적에게 되돌려 보낸다. 대신 <b>내 연타가 끊긴다</b> (검막 중에는 저절로 튕겨 내고 연타도 안 끊김)</td></tr>
+      <tr><td>조준</td><td>바라보는 방향과 스킬은 <b>마우스</b>를 따른다: 검기·돌진은 마우스 쪽으로, 검우는 마우스 자리에, 천강검·연환섬·비검 사출은 마우스에 가까운 적부터</td></tr>
       <tr><td>보스 그로기</td><td>보스를 3번 패링하면 그로기: 받는 피해 2배</td></tr>
       <tr><td>대시</td><td>Space / Shift (잠깐 무적)</td></tr>
       <tr><td>몰려오는 적</td><td>작은 도깨비 떼는 닿기만 해도 아프다 — 베어 넘기거나 대시로 빠져나간다. 정해진 시간을 버티면 보스가 온다</td></tr>

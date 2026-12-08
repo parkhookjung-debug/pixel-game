@@ -11,11 +11,28 @@ export async function startFallback({ scene, width: W, height: H, input: inputOp
   // GL 문맥이 이미 묶였을 수 있으니 캔버스를 새로 만든다
   const old = document.getElementById('view');
   const canvas = document.createElement('canvas');
-  canvas.id = 'view'; canvas.tabIndex = 0; canvas.width = W; canvas.height = H;
+  canvas.id = 'view'; canvas.tabIndex = 0;
   old.replaceWith(canvas);
-  Object.assign(canvas.style, { position: 'fixed', left: '0', top: '0', width: '100vw', height: '100vh', objectFit: 'contain', imageRendering: 'pixelated', background: '#06060c' });
+  document.body.style.background = '#06060c';
   const ctx = canvas.getContext('2d');
-  ctx.imageSmoothingEnabled = false;
+  // 선명하게: 384×216을 그대로 그려 늘리면 빗금·원·광선의 반투명 가장자리가 4~5배로 커져 뭉개져 보인다.
+  // 그래서 캔버스를 '실제 화면 픽셀' 크기로 잡고 게임 좌표에 배율 KS를 곱해 그린다. 스프라이트·바닥은 게임 픽셀 단위로
+  // 딱 맞춰(가장 가까운 기기 픽셀로 반올림) 또렷한 도트로, 이펙트(원·광선·빛)는 화면 해상도로 매끈하게 나온다.
+  // ?pixel=1 → 정수 배율만 쓴다 (모든 도트가 같은 크기, 남는 곳은 검은 테두리)
+  const PIXEL = /[?&]pixel=1/.test(location.search);
+  let KS = 1, Q = 1; // Q = 화질 배율: 느린 기기에서는 스스로 낮춘다
+  function resize() {
+    const vw = window.innerWidth, vh = window.innerHeight, dpr = Q * Math.min(window.devicePixelRatio || 1, 2560 / Math.max(1, Math.min(vw, vh * W / H))); // 너무 큰 화면은 2560px 폭까지만 (느려지지 않게)
+    let fit = Math.min(vw / W, vh / H);
+    if (PIXEL) fit = Math.max(1, Math.floor(fit * (window.devicePixelRatio || 1))) / (window.devicePixelRatio || 1);
+    const cw = Math.round(W * fit), ch = Math.round(H * fit);
+    canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr); KS = canvas.width / W;
+    Object.assign(canvas.style, { position: 'fixed', left: `${Math.floor((vw - cw) / 2)}px`, top: `${Math.floor((vh - ch) / 2)}px`, width: `${cw}px`, height: `${ch}px`, imageRendering: 'pixelated', background: '#06060c' });
+  }
+  resize(); window.addEventListener('resize', resize);
+  /** 게임 좌표 → 가장 가까운 기기 픽셀에 맞춘 게임 좌표 (변환 행렬 KS 아래에서 쓰면 정확히 기기 픽셀 경계) */
+  const snap = (v) => Math.round(v * KS) / KS;
+  const snapRect = (x, y, w, h) => { const x0 = snap(x), y0 = snap(y); ctx.fillRect(x0, y0, snap(x + w) - x0, snap(y + h) - y0); };
 
   // 화면 좌표 → 게임 좌표 (object-fit: contain 레터박스)
   const toView = (cx, cy) => {
@@ -46,8 +63,8 @@ export async function startFallback({ scene, width: W, height: H, input: inputOp
   const fill = (c) => { ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.fillStyle = hex(c); };
   const batch = {
     style(s) { st = { ...st, ...s }; return batch; },
-    rect(x, y, w, h, c) { if (st.outline != null) { fill(st.outline); ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, Math.round(w) + 2, Math.round(h) + 2); } fill(c); ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); },
-    pixel(x, y, c) { fill(c); ctx.fillRect(Math.round(x), Math.round(y), 1, 1); },
+    rect(x, y, w, h, c) { x = Math.round(x); y = Math.round(y); w = Math.round(w); h = Math.round(h); if (st.outline != null) { fill(st.outline); snapRect(x - 1, y - 1, w + 2, h + 2); } fill(c); snapRect(x, y, w, h); },
+    pixel(x, y, c) { fill(c); snapRect(Math.round(x), Math.round(y), 1, 1); },
     line(x0, y0, x1, y1, w, c) { ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.strokeStyle = hex(c); ctx.lineWidth = Math.max(1, w); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); },
     circle(x, y, r, c) { if (st.outline != null) { fill(st.outline); ctx.beginPath(); ctx.arc(x, y, r + 1, 0, 7); ctx.fill(); } fill(c); ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); },
     ellipse(x, y, rx, ry, rot, c) { if (st.outline != null) { fill(st.outline); ctx.beginPath(); ctx.ellipse(x, y, rx + 1, ry + 1, rot, 0, 7); ctx.fill(); } fill(c); ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot, 0, 7); ctx.fill(); },
@@ -60,8 +77,8 @@ export async function startFallback({ scene, width: W, height: H, input: inputOp
   const mode = (s) => { ctx.globalCompositeOperation = s.blend === 'add' ? 'lighter' : 'source-over'; };
   const fx = {
     style(s) { fs = { ...fs, ...s }; if (fs.z > 0) mode(fs); return fx; },
-    rect(x, y, w, h, c, a = 1) { run(() => { ctx.globalAlpha = a; ctx.fillStyle = hex(c); ctx.fillRect(x, y, w, h); }); },
-    pixel(x, y, c, a = 1) { run(() => { ctx.globalAlpha = a; ctx.fillStyle = hex(c); ctx.fillRect(x, y, 1, 1); }); },
+    rect(x, y, w, h, c, a = 1) { run(() => { ctx.globalAlpha = a; ctx.fillStyle = hex(c); snapRect(x, y, w, h); }); },
+    pixel(x, y, c, a = 1) { run(() => { ctx.globalAlpha = a; ctx.fillStyle = hex(c); snapRect(x, y, 1, 1); }); },
     line(x0, y0, x1, y1, w, c, a = 1) { run(() => { ctx.globalAlpha = a; ctx.strokeStyle = hex(c); ctx.lineWidth = Math.max(1, w); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }); },
     circle(x, y, r, c, a = 1) { run(() => { ctx.globalAlpha = a; ctx.fillStyle = hex(c); ctx.beginPath(); ctx.arc(x, y, Math.max(0.5, r), 0, 7); ctx.fill(); }); },
     ellipse(x, y, rx, ry, c, a = 1) { run(() => { ctx.globalAlpha = a; ctx.fillStyle = hex(c); ctx.beginPath(); ctx.ellipse(x, y, Math.max(0.5, rx), Math.max(0.5, ry), 0, 0, 7); ctx.fill(); }); },
@@ -95,7 +112,8 @@ export async function startFallback({ scene, width: W, height: H, input: inputOp
     lctx.globalCompositeOperation = 'multiply';
     const v = lctx.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, W * 0.62); v.addColorStop(0, '#fff'); v.addColorStop(1, '#6a6a7a');
     lctx.fillStyle = v; lctx.fillRect(0, 0, W, H);
-    ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = 1; ctx.drawImage(lightBuf, 0, 0);
+    // 빛 버퍼는 부드러운 그라데이션이라 늘릴 때 매끈하게 (바닥·스프라이트는 도트 그대로)
+    ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = true; ctx.drawImage(lightBuf, 0, 0, W, H); ctx.imageSmoothingEnabled = false;
     // 빛이 강한 곳은 살짝 번지게 (블룸 흉내)
     ctx.globalCompositeOperation = 'lighter';
     for (const l of lights) { if ((l.intensity ?? 1) < 0.8) continue; const c = toHex(l.color), rad = (l.radius ?? 64) * 0.35, gr = ctx.createRadialGradient(l.x, l.y, 0, l.x, l.y, rad); gr.addColorStop(0, rgba(c, 0.12)); gr.addColorStop(1, rgba(c, 0)); ctx.fillStyle = gr; ctx.fillRect(l.x - rad, l.y - rad, rad * 2, rad * 2); }
@@ -115,16 +133,21 @@ export async function startFallback({ scene, width: W, height: H, input: inputOp
 
   // ---- 1/60초 고정 틱 루프 ---------------------------------------------------------------------------------------
   let last = performance.now(), acc = 0;
+  let perfT = 0, perfN = 0;
   function frame(now) {
-    acc += Math.min(250, now - last); last = now;
+    const dtMs = now - last;
+    acc += Math.min(250, dtMs); last = now;
+    // 2초마다 평균 프레임 시간을 보고, 느리면(40fps 아래) 화질 배율을 한 단계 낮춘다 (최소 게임 픽셀 2배)
+    if (!document.hidden && dtMs < 250) { perfT += dtMs; perfN++; }
+    if (perfT > 2000) { if (perfT / perfN > 25 && KS > 2.2) { Q *= 0.75; resize(); } perfT = 0; perfN = 0; }
     let n = 0;
     while (acc >= STEP * 1000 && n < 5) { input.update(); scene.update(STEP, app); acc -= STEP * 1000; n++; }
     if (acc >= STEP * 1000) acc %= STEP * 1000;
     const cam = scene.camera ?? { shakeX: 0, shakeY: 0 };
-    ctx.setTransform(1, 0, 0, 1, cam.shakeX || 0, cam.shakeY || 0);
+    ctx.setTransform(KS, 0, 0, KS, Math.round((cam.shakeX || 0) * KS), Math.round((cam.shakeY || 0) * KS)); ctx.imageSmoothingEnabled = false;
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
     ctx.fillStyle = '#06060c'; ctx.fillRect(-8, -8, W + 16, H + 16);
-    if (floor) ctx.drawImage(floor, 0, 0);
+    if (floor) ctx.drawImage(floor, 0, 0, W, H);
     queue = []; st = {}; fs = { blend: 'alpha', z: 0 };
     lights = [];
     scene.render?.(r, 0, app);

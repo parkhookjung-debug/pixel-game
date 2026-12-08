@@ -48,6 +48,7 @@
 npx serve .            # 또는 python3 -m http.server
 node tools/test-data.mjs   # 스킬 100개, 히든 스킬 생성기 점검
 node tools/test-skills.mjs # 스킬 100개를 발동 방식대로 눌러 오류·적중 점검
+node tools/test-aim.mjs    # 마우스 조준·클릭 튕겨내기 점검
 node tools/test-sim.mjs    # 봇이 1장부터 5장 최종보스까지 진행되는지 점검
 ```
 
