@@ -38,7 +38,7 @@ export async function startFallback({ scene, width: W, height: H, input: inputOp
   const toView = (cx, cy) => {
     const r = canvas.getBoundingClientRect(), s = Math.min(r.width / W, r.height / H);
     const ox = r.left + (r.width - W * s) / 2, oy = r.top + (r.height - H * s) / 2;
-    return [(cx - ox) / s, (cy - oy) / s];
+    return { x: (cx - ox) / s, y: (cy - oy) / s }; // 엔진 입력은 {x, y}를 기대한다 (배열을 주면 마우스 좌표가 비어 조준·클릭이 안 먹는다)
   };
   const input = createInput(inputOpts);
   input.pointer?.attach(canvas, toView);

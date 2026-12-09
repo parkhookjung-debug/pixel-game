@@ -1,7 +1,7 @@
 // gamefx.js — 게임성(Claude) 쪽에서 새로 만든 규칙의 그림: 보스 위험 지대(hz), 낙인(brand), 결계(ward).
 // 판정은 sim.js가 하고 여기서는 g.fx를 읽어 그리기만 한다. render.js의 drawFx가 부른다.
 // 모양은 '무엇이 언제 맞는지'를 읽히게 하는 최소한만 그린다 — 더 예쁘게 다듬는 건 디자인(Codex) 몫.
-import { ELEMS } from './data.js?v=mxfk3u4r';
+import { ELEMS } from './data.js?v=mxfkftsd';
 
 const TAU = Math.PI * 2;
 const ADD = { blend: 'add', lit: false, gain: 1.4, z: 0 }, ALPHA = { blend: 'alpha', lit: false, gain: 1, z: 0 };
