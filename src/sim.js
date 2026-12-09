@@ -1,8 +1,8 @@
 // sim.js — 전투와 스테이지 진행. 그리기와 DOM은 모른다: render.js가 이 상태를 읽어 그리고, hud.js가 메뉴를 띄운다.
 // 1/60초 고정 틱으로만 움직인다 (pixelcore의 app 루프가 update(dt)를 부른다).
-import { elemBurst, hitSpark, stepParts } from './pfx.js?v=mxer7rc6';
-import { SKILLS, ELEMS, ARCHS, genHidden } from './data.js?v=mxer7rc6';
-import { swordStats } from './forge.js?v=mxer7rc6';
+import { elemBurst, hitSpark, stepParts } from './pfx.js?v=mxfk3u4r';
+import { SKILLS, ELEMS, ARCHS, genHidden } from './data.js?v=mxfk3u4r';
+import { swordStats } from './forge.js?v=mxfk3u4r';
 
 export const W = 384, H = 216;
 export const ARENA = { x0: 12, y0: 22, x1: W - 12, y1: H - 10 };
@@ -51,12 +51,84 @@ const S = {
     while (this.acc >= 1) { this.acc--; this.a += 0.42; g.bullet(e, this.a, speed, dmg, 'orb'); g.bullet(e, this.a + Math.PI, speed, dmg, 'orb'); }
   } }),
   summon: (n, type) => ({ d: 0.1, start(e, g) { for (let i = 0; i < n; i++) { const a = (i / n) * TAU; g.spawnAt(type, e.x + Math.cos(a) * 30, e.y + Math.sin(a) * 30); } } }),
+  // ---- 보스 전용: 패링으로 끊을 수 없는 바닥 위험 지대. 경고를 보고 피하거나 대시(무적)로 넘긴다 ----
+  /** 내려찍기: mode 'line' 플레이어 쪽 일렬 · 'ring' 보스 둘레 · 'player' 플레이어 자리(+흩뿌림) · 'rain' 무작위 */
+  slam: (mode, n, rad, warn, dmg) => ({ d: 0.05, start(e, g) {
+    const p = g.player, a = Math.atan2(p.y - e.y, p.x - e.x);
+    for (let i = 0; i < n; i++) {
+      let x, y, w = warn;
+      if (mode === 'line') { x = e.x + Math.cos(a) * (22 + i * rad * 1.7); y = e.y + Math.sin(a) * (22 + i * rad * 1.7); w += i * 0.08; }
+      else if (mode === 'ring') { const b = (i / n) * TAU + e.t; x = e.x + Math.cos(b) * rad * 2.4; y = e.y + Math.sin(b) * rad * 2.4; }
+      else if (mode === 'rain') { x = R(ARENA.x0 + 16, ARENA.x1 - 16); y = R(ARENA.y0 + 16, ARENA.y1 - 16); if (i === 0) { x = p.x; y = p.y; } w += i * 0.05; }
+      else { x = p.x + (i ? R(-34, 34) : 0); y = p.y + (i ? R(-26, 26) : 0); }
+      g.hazard({ shape: 'circle', x, y, rad, warn: w, life: w + 0.25, dmg, ramp: e.ramp });
+    }
+    g.emit('shoot', e);
+  } }),
+  /** 검선: 보스에서 뻗는 직선. offs = 플레이어 방향 기준 각도들, sweep = 터진 뒤 도는 속도(rad/s) */
+  laser: (offs, warn, dmg, sweep = 0) => ({ d: warn, start(e, g) {
+    const p = g.player, a = Math.atan2(p.y - e.y, p.x - e.x); e.tele = warn; e.teleMax = warn;
+    for (const o of offs) g.hazard({ shape: 'line', x: e.x, y: e.y, a: a + o, len: 420, w: 5, warn, life: warn + (sweep ? 1.0 : 0.3), dmg, sweep, ramp: e.ramp });
+  }, end(e) { e.tele = 0; } }),
+  /** 충격파: 보스에서 퍼지는 고리 n겹 (대시로 넘는다) */
+  shock: (n, gap, speed, dmg) => ({ d: Math.max(0.05, (n - 1) * gap + 0.05), start() { this.k = 0; this.acc = 0; }, tick(e, g, dt) {
+    this.acc -= dt;
+    while (this.k < n && this.acc <= 0) { this.k++; this.acc += gap || 1; g.hazard({ shape: 'wave', x: e.x, y: e.y, warn: 0.3, speed, max: 300, w: 4, life: 0.3 + 300 / speed, dmg, ramp: e.ramp }); g.shake = Math.max(g.shake, 2); }
+  } }),
+  /** 끌어당김: d초 동안 플레이어를 보스 쪽으로 (걸어서 버틸 수 있다) */
+  vortex: (d, pull) => ({ d, start(e, g) { e.tele = d; e.teleMax = d; g.hazard({ shape: 'vortex', owner: e, x: e.x, y: e.y, warn: 99, life: d, dmg: 0, ramp: e.ramp }); }, tick(e, g, dt) {
+    const p = g.player; if (p.dashT > 0 || g.hidden) return;
+    const dx = e.x - p.x, dy = e.y - p.y, dd = hyp(dx, dy) || 1; if (dd > 160 || dd < e.r + 10) return;
+    p.x += (dx / dd) * pull * dt; p.y += (dy / dd) * pull * dt;
+  }, end(e) { e.tele = 0; } }),
+  /** 추적탄: 잠시 플레이어를 따라오는 구슬 (클릭으로 튕겨낼 수 있다) */
+  homing: (n, speed, dmg) => ({ d: 0.05, start(e, g) {
+    for (let i = 0; i < n; i++) { const a = e.face + (n > 1 ? (i / (n - 1) - 0.5) * 2.2 : 0); g.bullet(e, a, speed, dmg, 'orb'); const b = g.projs[g.projs.length - 1]; b.homeP = 1.6; b.turn = 2.6; b.life = 3.2; }
+    g.emit('shoot', e);
+  } }),
+  /** 광폭화: 체력 절반에서 한 번. 포효와 함께 충격파 */
+  roar: () => ({ d: 0.9, start(e, g) { e.tele = 0.9; e.teleMax = 0.9; g.emit('enrage', e); g.shake = Math.max(g.shake, 5); g.burst(e.x, e.y, e.ramp ? e.ramp[3] : 0xff5060, 30, 160); },
+    end(e, g) { e.tele = 0; if (g) g.hazard({ shape: 'wave', x: e.x, y: e.y, warn: 0, speed: 150, max: 300, w: 5, life: 2, dmg: e.dmg * 0.8, ramp: e.ramp }); } }),
   blink: () => ({ d: 0.12, start(e, g) {
     const p = g.player; g.burst(e.x, e.y, e.ramp[3], 14);
     e.x = clamp(p.x - Math.cos(p.face) * 34, ARENA.x0 + 10, ARENA.x1 - 10); e.y = clamp(p.y - Math.sin(p.face) * 34, ARENA.y0 + 10, ARENA.y1 - 10);
     g.burst(e.x, e.y, e.ramp[3], 14); aim(e, g);
   } }),
 };
+/** 보스마다 고유 패턴 (장마다 하나씩). d = 공격력, k = 템포(광폭화하면 빨라진다) */
+const PI = Math.PI;
+const SIG = {
+  mid: [
+    // 1장 산적 두목 곰발: 땅 내려찍기 — 앞으로 바위가 줄지어 터진다
+    (e, d, k) => e.plan.push(S.chase(1.2, 70), S.windup(0.6 * k), S.slam('line', 6, 13, 0.45, d * 1.2), ...(e.enraged ? [S.windup(0.35), S.slam('line', 6, 13, 0.4, d * 1.2)] : []), S.wait(0.7)),
+    // 2장 죽림 자객 연: 순간이동 베기 → 추적 비수
+    (e, d, k) => { for (let i = 0; i < (e.enraged ? 3 : 2); i++) e.plan.push(S.blink(), S.windup(0.4 * k), S.melee(30, 1.2, d, 1)); e.plan.push(S.windup(0.4 * k), S.homing(e.enraged ? 5 : 3, 90, d * 0.7), S.wait(0.7)); },
+    // 3장 빙곰 장군: 충격파 + 둘레 얼음 기둥
+    (e, d, k) => e.plan.push(S.chase(1.2, 40), S.windup(0.7 * k), S.shock(e.enraged ? 2 : 1, 0.6, 110, d), S.slam('ring', 6, 14, 0.6, d * 1.1), S.wait(0.8)),
+    // 4장 근위대장 철벽: 창끝 검선 세 줄기 → 그 길로 돌진
+    (e, d, k) => e.plan.push(S.keep(0.8, 60, 120), S.laser(e.enraged ? [-0.5, -0.25, 0, 0.25, 0.5] : [-0.35, 0, 0.35], 0.7 * k, d * 1.2), S.windup(0.3), S.charge(150, 0.45, d * 1.3), S.wait(0.8)),
+    // 5장 사천왕 흑익: 끌어당김 → 회전 베기 → 깃털 추적탄
+    (e, d, k) => e.plan.push(S.vortex(1.4, 55), S.melee(52, PI, d * 1.4, 1.3), S.wait(0.3), S.homing(e.enraged ? 7 : 5, 85, d * 0.6), S.wait(0.8)),
+  ],
+  lord: [
+    // 1장 군벌 철수염: 따라오는 내려찍기 세 번 → 충격파
+    (e, d, k) => { for (let i = 0; i < 3; i++) e.plan.push(S.windup(0.35 * k), S.slam('player', e.enraged ? 3 : 1, 18, 0.55, d * 1.3)); e.plan.push(S.windup(0.5 * k), S.shock(e.enraged ? 2 : 1, 0.5, 120, d), S.wait(0.8)); },
+    // 2장 청죽 검귀: 십자 검선 → 엇갈린 X (광폭화하면 도는 검선)
+    (e, d, k) => e.plan.push(S.blink(), S.laser([0, PI / 2, PI, -PI / 2], 0.75 * k, d * 1.3), S.laser([PI / 4, (3 * PI) / 4, -PI / 4, (-3 * PI) / 4], 0.6 * k, d * 1.3), ...(e.enraged ? [S.laser([0, PI / 2, PI, -PI / 2], 0.6, d * 1.3, 1.1)] : []), S.wait(0.7)),
+    // 3장 설령의 마녀: 고드름 비 + 추적 구슬
+    (e, d, k) => e.plan.push(S.keep(0.6, 90, 140), S.windup(0.5 * k), S.slam('rain', e.enraged ? 14 : 9, 14, 0.8, d * 1.1), S.homing(4, 80, d * 0.6), S.wait(0.9)),
+    // 4장 황도의 폭군: 충격파 세 겹 → 부채꼴 검선
+    (e, d, k) => e.plan.push(S.windup(0.6 * k), S.shock(e.enraged ? 4 : 3, 0.55, 100, d), S.laser([-0.6, -0.3, 0, 0.3, 0.6], 0.7 * k, d * 1.2), S.wait(0.8)),
+    // 5장 검마: 도는 검선 → 끌어당김 → 회전 베기 → 검의 비
+    (e, d, k) => e.plan.push(S.windup(0.5 * k), S.laser([0, 2.09, 4.19], 0.7 * k, d * 1.3, e.enraged ? 1.4 : 0.9), S.vortex(1.1, 60), S.melee(54, PI, d * 1.5, 1.3), S.slam('rain', e.enraged ? 12 : 8, 15, 0.7, d * 1.2), S.wait(0.7)),
+  ],
+};
+/** 보스 공통: 체력 절반에서 광폭화(한 번), 그 뒤로는 고유 패턴이 잦아지고 빨라진다 */
+function bossThink(e, g, which) {
+  if (!e.enraged && e.hp < e.maxHp / 2) { e.enraged = true; e.plan.push(S.roar()); return true; }
+  if (Math.random() < (e.enraged ? 0.6 : 0.42)) { SIG[which][(e.stage - 1) % 5](e, e.dmg, e.enraged ? 0.78 : 1); return true; }
+  return false;
+}
 function aim(e, g, k = 1) { const p = g.player, a = Math.atan2(p.y - e.y, p.x - e.x); let d = a - e.face; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; e.face += d * k; }
 const R = (a, b) => a + Math.random() * (b - a);
 
@@ -70,15 +142,17 @@ export const ETYPES = {
   swarm: { r: 4, hp: 12, spd: 54, dmg: 5, contact: true, think(e) { e.plan.push(S.chase(1.5, 0)); } },
   dummy: { r: 6, hp: 99999, spd: 0, dmg: 6, think(e) { e.plan.push(S.wait(R(0.6, 1.4)), S.windup(0.8), S.melee(26, 1.2, e.dmg, 1.2), S.wait(0.6)); } },
   dummyArcher: { r: 5, hp: 99999, spd: 0, dmg: 5, think(e) { e.plan.push(S.wait(R(0.8, 1.6)), S.windup(0.6), S.shoot(1, 0, 100, e.dmg, 'arrow'), S.wait(0.4)); } },
-  mid: { r: 10, hp: 900, spd: 50, dmg: 12, boss: 1, think(e) {
-    const d = e.dmg, k = e.hp < e.maxHp / 2 ? 0.8 : 1, p = Math.floor(Math.random() * 4);
+  mid: { r: 10, hp: 900, spd: 50, dmg: 12, boss: 1, think(e, g) {
+    if (bossThink(e, g, 'mid')) return;
+    const d = e.dmg, k = e.enraged ? 0.8 : 1, p = Math.floor(Math.random() * 4);
     if (p === 0) e.plan.push(S.chase(2, 26), S.windup(0.6 * k), S.lunge(12, 0.08), S.melee(32, 1.1, d, 1), S.windup(0.38 * k), S.lunge(12, 0.08), S.melee(32, 1.1, d, 1), S.windup(0.55 * k), S.lunge(16, 0.1), S.melee(36, 1.3, d * 1.4, 1.2), S.wait(0.8));
     else if (p === 1) e.plan.push(S.keep(1, 80, 130), S.windup(0.6 * k), S.shoot(7, 1.2, 118, d * 0.7, 'arrow'), S.wait(0.35), S.shoot(6, 1.0, 118, d * 0.7, 'arrow'), S.wait(0.8));
     else if (p === 2) e.plan.push(S.chase(2, 40), S.windup(1.0 * k), S.melee(50, Math.PI, d * 1.5, 1.4), S.wait(1));
     else e.plan.push(S.windup(0.7 * k), S.charge(150, 0.5, d * 1.3), S.wait(0.9));
   } },
-  lord: { r: 11, hp: 1700, spd: 62, dmg: 14, boss: 2, think(e) {
-    const d = e.dmg, k = e.hp < e.maxHp / 2 ? 0.78 : 1, p = Math.floor(Math.random() * 5);
+  lord: { r: 11, hp: 1700, spd: 62, dmg: 14, boss: 2, think(e, g) {
+    if (bossThink(e, g, 'lord')) return;
+    const d = e.dmg, k = e.enraged ? 0.78 : 1, p = Math.floor(Math.random() * 5);
     if (p === 0) { e.plan.push(S.chase(2, 26)); for (let i = 0; i < 5; i++) e.plan.push(S.windup((i === 0 ? 0.55 : i === 4 ? 0.6 : 0.32) * k), S.lunge(10, 0.07), S.melee(34, 1.15, i === 4 ? d * 1.6 : d, 1)); e.plan.push(S.wait(0.7)); }
     else if (p === 1) e.plan.push(S.windup(0.5 * k), S.spiral(2.2, 14, 78, d * 0.6), S.wait(0.6));
     else if (p === 2) e.plan.push(S.windup(0.6 * k), S.summon(3, 'grunt'), S.wait(0.6));
@@ -159,7 +233,7 @@ export function createSim(hooks = {}) {
     p.clickT = Math.max(0, (p.clickT ?? 0) - dt);
     if (I.click) { p.click = [I.click[0], I.click[1]]; p.clickT = 0.12; g.fx.push({ kind: 'click', x: I.click[0], y: I.click[1] + 6, t: 0, life: 0.2 }); }
     const hadShield = p.shieldT > 0;
-    for (const k of ['parryWin', 'dashCd', 'invuln', 'recoil', 'buffT', 'shieldT', 'hurtT']) p[k] = Math.max(0, p[k] - dt);
+    for (const k of ['parryWin', 'dashCd', 'invuln', 'recoil', 'buffT', 'shieldT', 'hurtT', 'wardT']) p[k] = Math.max(0, (p[k] ?? 0) - dt);
     if (hadShield && p.shieldT <= 0) shieldBurst();
     for (let i = 0; i < 5; i++) p.cds[i] = Math.max(0, p.cds[i] - dt);
     let mx = (I.right ? 1 : 0) - (I.left ? 1 : 0), my = (I.down ? 1 : 0) - (I.up ? 1 : 0);
@@ -206,7 +280,7 @@ export function createSim(hooks = {}) {
       if (d > e.r + 4 && angDiff(p.swingAng, Math.atan2(e.y - p.y, e.x - p.x)) > p.swingArc) continue;
       p.swingHit.add(e);
       const sw = g.sword, crit = sw.crit > 0 && Math.random() < sw.crit;
-      const dmg = 7 * sw.dmg * (1 + Math.min(p.combo, sw.comboCap) / 150) * (p.buffT > 0 ? 1.5 : 1) * (p.thrust ? 1.8 : 1) * (crit ? 2 : 1) * (sw.berserk && p.hp < p.maxHp * 0.3 ? 2 : 1);
+      const dmg = 7 * sw.dmg * (1 + Math.min(p.combo, sw.comboCap) / 150) * (p.buffT > 0 ? 1.5 : 1) * (p.thrust ? 1.8 : 1) * (crit ? 2 : 1) * (sw.berserk && p.hp < p.maxHp * 0.3 ? 2 : 1) * (p.wardT > 0 ? 1.3 : 1);
       const a = Math.atan2(e.y - p.y, e.x - p.x);
       g.hitEnemy(e, dmg, { kx: Math.cos(a) * (p.thrust ? 120 : 50), ky: Math.sin(a) * (p.thrust ? 120 : 50), melee: true, crit });
       // 용린검(+12): 근처 다른 적에게 검영이 이어 벤다
@@ -275,6 +349,14 @@ export function createSim(hooks = {}) {
     if (g.lab) p.hp = Math.max(p.hp, 30);
     if (p.hp <= 0) { p.hp = 0; g.state = 'dead'; g.emit('dead'); }
   }
+  /** 보스 위험 지대 (그림은 gamefx.js) */
+  g.hazard = (o) => g.fx.push({ kind: 'hz', t: 0, hit: false, ...o });
+  function hzHits(f, p) {
+    if (f.shape === 'circle') return hyp(p.x - f.x, p.y - f.y) < f.rad + p.r;
+    if (f.shape === 'line') { const a = f.a + (f.sweep ?? 0) * (f.t - f.warn); return segDist(p.x, p.y, f.x, f.y, f.x + Math.cos(a) * f.len, f.y + Math.sin(a) * f.len) < f.w + p.r; }
+    if (f.shape === 'wave') { const r = (f.t - f.warn) * f.speed; return r < f.max && Math.abs(hyp(p.x - f.x, p.y - f.y) - r) < f.w + p.r; }
+    return false;
+  }
   g.bullet = (e, a, speed, dmg, kind) => {
     g.projs.push({ x: e.x + Math.cos(a) * (e.r + 3), y: e.y + Math.sin(a) * (e.r + 3), vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: kind === 'orb' ? 3 : 2,
       dmg, hostile: true, life: 4, kind, owner: e, ramp: e.ramp });
@@ -284,6 +366,11 @@ export function createSim(hooks = {}) {
     for (const b of g.projs) {
       b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; if (b.spin) b.a = (b.a ?? 0) + dt * 14;
       if (b.skill) projSkill(b, dt);
+      if (b.homeP > 0 && b.hostile) { // 보스 추적탄: 잠시 플레이어 쪽으로 휜다
+        b.homeP -= dt; const sp = hyp(b.vx, b.vy), cur = Math.atan2(b.vy, b.vx); let d = Math.atan2(p.y - b.y, p.x - b.x) - cur;
+        while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; const na = cur + clamp(d, -b.turn * dt, b.turn * dt);
+        b.vx = Math.cos(na) * sp; b.vy = Math.sin(na) * sp;
+      }
       if (b.x < ARENA.x0 - 20 || b.x > ARENA.x1 + 20 || b.y < ARENA.y0 - 20 || b.y > ARENA.y1 + 20) b.life = 0;
       if (b.life <= 0) { if (!b.hostile && !b.ended) { b.ended = true; projEnd(b); } continue; }
       if (b.hostile) {
@@ -332,6 +419,7 @@ export function createSim(hooks = {}) {
     if (e.dead) return;
     let m = 1; if (e.groggy > 0) m *= 2; if (o.elem === 7 && e.boss) m *= 1.4;
     dmg *= m; e.hp -= dmg; if (!o.dot) e.flash = 0.08;
+    if (e.brand) e.brand.acc += dmg;
     if (o.quiet) e._quiet = (e._quiet ?? 0) + dmg;
     else g.floatText(e.x + R(-4, 4), e.y - e.r - 6, String(Math.round(dmg + (e._quiet ?? 0))), o.dot ? 0xc6f064 : o.crit ? 0xffd040 : o.parry ? 0xffffff : o.elem != null ? ELEMS[o.elem].ramp[3] : 0xffe6c0, 0.5, o.dot);
     if (!o.dot) {
@@ -364,7 +452,7 @@ export function createSim(hooks = {}) {
     }
   }
   function kill(e) {
-    e.dead = true; g.kills++; g.burst(e.x, e.y, e.ramp ? e.ramp[3] : 0xffffff, e.boss ? 40 : 14, e.boss ? 160 : 100);
+    e.dead = true; g.kills++; if (e.brand) popBrand(e); g.burst(e.x, e.y, e.ramp ? e.ramp[3] : 0xffffff, e.boss ? 40 : 14, e.boss ? 160 : 100);
     gain(e.boss ? 25 : 2); g.emit('kill', e);
     // 악검 멸천: 쓰러진 적이 검은 불꽃으로 터진다
     if (g.sword.ruin && !e.type.startsWith('dummy')) {
@@ -481,7 +569,23 @@ export function createSim(hooks = {}) {
       const sk = p.skills[i], st = (p.sk[i] ??= {}); if (!sk) continue;
       const pressed = !!I.skill?.[i], down = !!(I.skillDown ? I.skillDown[i] : I.skill?.[i]), key = sk.archKey;
       if (st.win > 0) st.win -= dt;
-      if (g.hidden) { st.charge = st.aim = null; continue; }
+      if (g.hidden) { st.charge = st.aim = st.fl = st.iai = null; continue; }
+      // 연타(난무): 창이 열린 동안 누를 때마다 벤다. 여섯 번째나 시간이 끝나면 마무리
+      if (key === 'flurry' && st.fl) {
+        const f = st.fl; f.t += dt;
+        if (pressed) flurrySlash(f);
+        if (f.n >= 6 || f.t >= 2.5) { flurryEnd(f); st.fl = null; }
+        continue;
+      }
+      // 타이밍(발도): 자세를 잡고 기다린다. 손끝에 별이 뜬 동안(0.62~0.85초) 다시 누르면 완벽한 발도
+      if (key === 'iaido' && st.iai) {
+        const f = st.iai; f.t += dt;
+        const perfect = f.t >= 0.62 && f.t <= 0.85;
+        p.charging = { i, k: perfect ? 1 : Math.min(0.97, (f.t / 0.62) * 0.97), elem: sk.elem, iai: true };
+        if (pressed && f.t > 0.08) { iaido(f, perfect); st.iai = null; }
+        else if (f.t >= 1.2) { iaido(f, false); st.iai = null; }
+        continue;
+      }
       if (key === 'wave' || key === 'rain') {
         const k0 = key === 'wave' ? 'charge' : 'aim', max = key === 'wave' ? 1.2 : 1.6;
         if (pressed && st[k0] == null && p.cds[i] <= 0) st[k0] = 0;
@@ -496,7 +600,7 @@ export function createSim(hooks = {}) {
         continue;
       }
       if (!pressed) continue;
-      if (key === 'dash' && st.win > 0 && st.left > 0) { st.left--; st.win = 0.8; dash(sk, i); continue; }
+      if (key === 'dash' && st.win > 0 && st.left > 0) { st.left--; st.win = 0.8; dash(sk); continue; }
       if (key === 'strike' && st.marks && st.marks.t < st.marks.life) { st.marks.fire = true; continue; }
       if (key === 'orbit' && st.orbit && st.orbit.t < st.orbit.life - 0.05) { launchOrbit(st.orbit); continue; }
       castSkill(i, {});
@@ -506,8 +610,8 @@ export function createSim(hooks = {}) {
   const aimPt = (max, def) => { const p = P(); if (p.aim) { const dx = p.aim[0] - p.x, dy = p.aim[1] - p.y, d = hyp(dx, dy) || 1, k = Math.min(1, max / d); return [p.x + dx * k, p.y + dy * k]; } return [p.x + Math.cos(p.face) * def, p.y + Math.sin(p.face) * def]; };
   const byAim = (list) => { const [ax, ay] = aimPt(400, 60); return list.sort((u, v) => hyp(u.x - ax, u.y - ay) - hyp(v.x - ax, v.y - ay)); };
   const mulOf = (sk) => (EK(sk.elem) === 'blood' ? 1.4 : 1) * (g.sword.elemSword === sk.elem ? 1.3 : 1);
-  function dash(sk, i) {
-    const p = P(), el = sk.elem, m = mulOf(sk), rm = EK(el) === 'wind' ? 1.3 : 1, a0 = p.face;
+  function dash(sk, mul = 1) {
+    const p = P(), el = sk.elem, m = mulOf(sk) * mul, rm = EK(el) === 'wind' ? 1.3 : 1, a0 = p.face;
     const x0 = p.x, y0 = p.y, L = 80 * rm;
     p.x = clamp(p.x + Math.cos(a0) * L, ARENA.x0 + 6, ARENA.x1 - 6); p.y = clamp(p.y + Math.sin(a0) * L, ARENA.y0 + 6, ARENA.y1 - 6); p.invuln = Math.max(p.invuln, 0.35);
     for (const e of g.enemies) if (!e.dead && segDist(e.x, e.y, x0, y0, p.x, p.y) < e.r + 12) g.hitEnemy(e, 34 * m, { elem: el });
@@ -530,18 +634,22 @@ export function createSim(hooks = {}) {
     const p = P(), sk = p.skills[i], st = (p.sk[i] ??= {});
     if (!sk || p.cds[i] > 0 || g.hidden) return;
     p.cds[i] = sk.cd;
-    const E = EK(sk.elem), m = mulOf(sk), rm = E === 'wind' ? 1.3 : 1, el = sk.elem, a0 = p.face;
-    if (E === 'blood') p.hp = Math.max(1, p.hp - 3);
+    doSkill(sk, st, o);
+  }
+  /** 스킬 하나를 실제로 펼친다. 슬롯 없이도 부를 수 있다 (히든 스킬의 여운: o.free 체력 소모 없음, o.mul 피해 배율, o.auto 입력 없이 끝까지) */
+  function doSkill(sk, st, o = {}) {
+    const p = P(), E = EK(sk.elem), m = mulOf(sk) * (o.mul ?? 1), rm = E === 'wind' ? 1.3 : 1, el = sk.elem, a0 = p.face;
+    if (E === 'blood' && !o.free) p.hp = Math.max(1, p.hp - 3);
     g.emit('skill', sk); elemBurst(g, el, p.x, p.y - 4, 1.3);
     switch (sk.archKey) {
-      case 'wave': { const k = Math.min(1, (o.hold ?? 0) / 0.9), full = k >= 1; waveOf(el, p.x, p.y, a0, 32 * m * (1 + k), (1 + 0.6 * k) * rm, 1 + 0.3 * k); if (full) { g.shake = Math.max(g.shake, 3); g.floatText(p.x, p.y - 20, 'MAX', ELEMS[el].ramp[4], 0.5); } break; }
+      case 'wave': { const k = o.auto ? 1 : Math.min(1, (o.hold ?? 0) / 0.9), full = k >= 1; waveOf(el, p.x, p.y, a0, 32 * m * (1 + k), (1 + 0.6 * k) * rm, 1 + 0.3 * k); if (full) { g.shake = Math.max(g.shake, 3); g.floatText(p.x, p.y - 20, 'MAX', ELEMS[el].ramp[4], 0.5); } break; }
       case 'cross': g.fx.push({ kind: 'seal', x: p.x, y: p.y, a: a0, t: 0, life: 3, arm: 0.25, dmg: 22 * m, rm, elem: el }); break;
-      case 'spin': st.spin = { kind: 'spin', style: E, follow: true, x: p.x, y: p.y, rad: 44 * rm, t: 0, life: 0.5, tick: 0.16, next: 0, dmg: 15 * m, elem: el }; g.fx.push(st.spin); break;
-      case 'dash': st.left = 2; st.win = 0.8; dash(sk, i); break;
+      case 'spin': st.spin = { kind: 'spin', style: E, follow: true, x: p.x, y: p.y, rad: 44 * rm, t: 0, life: o.auto ? 1.2 : 0.5, tick: 0.16, next: 0, dmg: 15 * m, elem: el }; g.fx.push(st.spin); break;
+      case 'dash': st.left = 2; st.win = 0.8; dash(sk, o.mul); break;
       case 'strike': {
         const list = byAim(g.enemies.filter((e) => !e.dead)).slice(0, 5); // 마우스에 가까운 적부터
         if (!list.length) { const [x, y] = aimPt(140, 50); drop(el, x, y, 30 * m, 14 * rm); break; }
-        st.marks = { kind: 'marks', list, t: 0, life: 3, dmg: 30 * m, rad: 14 * rm, elem: el, fire: false }; g.fx.push(st.marks); break;
+        st.marks = { kind: 'marks', list, t: 0, life: 3, dmg: 30 * m, rad: 14 * rm, elem: el, fire: !!o.auto }; g.fx.push(st.marks); break;
       }
       case 'shield': p.shieldT = E === 'wind' ? 3.2 : 2.5; p.shieldN = 0; p.shieldSk = { el, m, rm, style: E }; g.fx.push({ kind: 'shield', follow: true, x: p.x, y: p.y, t: 0, life: p.shieldT, elem: el }); break;
       case 'orbit': st.orbit = { kind: 'orbit', style: E, follow: true, x: p.x, y: p.y, rad: 26 * rm, t: 0, life: 5, n: 3, dmg: 9 * m, elem: el, cool: new Map() }; g.fx.push(st.orbit); break;
@@ -552,7 +660,52 @@ export function createSim(hooks = {}) {
       }
       case 'chain': g.fx.push({ kind: 'chain', first: byAim(g.enemies.filter((e) => !e.dead))[0], t: 0, life: 0.75, hops: 6, done: new Set(), next: 0, dmg: 24 * m, elem: el, pts: [[p.x, p.y]], fin: false }); p.invuln = Math.max(p.invuln, 0.75); break;
       case 'buff': p.buffT = 5; p.buffEl = el; p.buffM = m; p.buffN = 0; g.fx.push({ kind: 'aura', follow: true, x: p.x, y: p.y, t: 0, life: 5, elem: el }); break;
+      case 'flurry': { const f = { t: 0, n: 0, el, m, rm }; if (o.auto) { f.n = 6; flurryEnd(f); break; } st.fl = f; flurrySlash(f); break; }
+      case 'iaido': { const f = { t: 0, el, m, rm }; if (o.auto) { iaido(f, true); break; } st.iai = f; g.emit('swing', false); break; }
+      case 'brand': {
+        const list = byAim(g.enemies.filter((e) => !e.dead)).slice(0, 3); // 마우스에 가까운 적 3명
+        if (!list.length) { const [x, y] = aimPt(140, 50); drop(el, x, y, 20 * m, 20); break; }
+        for (const e of list) { if (e.brand) popBrand(e); e.brand = { acc: 0, el, m, t: 6 }; elemBurst(g, el, e.x, e.y - 10, 0.6); }
+        g.fx.push({ kind: 'brand', list, t: 0, life: 6.1, elem: el }); break;
+      }
+      case 'ward': { const [x, y] = aimPt(120, 50); g.fx.push({ kind: 'ward', x, y, rad: 44 * rm, t: 0, life: 5, next: 0.25, dmg: 5 * m, elem: el }); g.shake = Math.max(g.shake, 2); break; }
     }
+  }
+  // ---- 새 검술 ----
+  /** 난무 한 칼: 마우스 쪽 부채꼴을 벤다 (좌우 번갈아) */
+  function flurrySlash(f) {
+    const p = P(), a = p.face, side = f.n % 2 ? 1 : -1, reach = 40 * f.rm; f.n++;
+    g.fx.push({ kind: 'eslash', x: p.x, y: p.y, a: a + side * 0.3, range: reach * 1.15, arc: 1.0, t: 0, life: 0.14, ramp: ELEMS[f.el].ramp });
+    for (const e of g.enemies) {
+      if (e.dead) continue; const d = hyp(e.x - p.x, e.y - p.y), ea = Math.atan2(e.y - p.y, e.x - p.x);
+      if (d > reach + e.r || (d > e.r + 4 && angDiff(a, ea) > 1.0)) continue;
+      g.hitEnemy(e, 9 * f.m, { elem: f.el, chained: true, kx: Math.cos(ea) * 30, ky: Math.sin(ea) * 30 });
+    }
+    g.emit('swing', f.n % 3 === 0);
+  }
+  /** 난무 마무리: 벤 횟수만큼 크게 터진다 */
+  function flurryEnd(f) {
+    const p = P(), n = Math.max(1, f.n);
+    g.fx.push({ kind: 'spin', style: EK(f.el), nova: true, x: p.x, y: p.y, rad: (28 + 5 * n) * f.rm, t: 0, life: 0.45, tick: 9, next: 0, dmg: 10 * f.m * n, elem: f.el });
+    g.floatText(p.x, p.y - 22, `x${n}`, ELEMS[f.el].ramp[4], 0.7); g.shake = Math.max(g.shake, 2 + n * 0.4);
+  }
+  /** 발도: 마우스 쪽으로 한 줄기를 그으며 그 끝으로 건너간다. 완벽하면 피해 3배 */
+  function iaido(f, perfect) {
+    const p = P(), a = p.face, L = 110 * f.rm, x0 = p.x, y0 = p.y, dmg = 26 * f.m * (perfect ? 3 : 1);
+    p.x = clamp(p.x + Math.cos(a) * L, ARENA.x0 + 6, ARENA.x1 - 6); p.y = clamp(p.y + Math.sin(a) * L, ARENA.y0 + 6, ARENA.y1 - 6); p.invuln = Math.max(p.invuln, 0.4);
+    for (const e of g.enemies) if (!e.dead && segDist(e.x, e.y, x0, y0, p.x, p.y) < e.r + (perfect ? 14 : 10)) g.hitEnemy(e, dmg, { elem: f.el, crit: perfect, kx: Math.cos(a) * 60, ky: Math.sin(a) * 60 });
+    g.fx.push({ kind: 'line', x: x0, y: y0, x2: p.x, y2: p.y, t: 0, life: perfect ? 0.5 : 0.3, elem: f.el, w: perfect ? 11 : 6 });
+    drop(f.el, p.x, p.y, dmg * 0.35, perfect ? 26 : 16, { small: !perfect });
+    if (perfect) { g.floatText(p.x, p.y - 22, 'PERFECT', 0xffffff, 0.8); g.hitstop = Math.max(g.hitstop, 0.08); g.flash = 0.1; g.shake = Math.max(g.shake, 5); g.emit('parry'); }
+    else g.shake = Math.max(g.shake, 2);
+    g.emit('swing', true); elemBurst(g, f.el, p.x, p.y - 4, perfect ? 1.4 : 0.8);
+  }
+  /** 낙인 폭발: 낙인이 끝나거나 그 적이 죽으면, 그동안 받은 피해의 40%를 더해 터진다 */
+  function popBrand(e) {
+    const b = e.brand; if (!b) return; e.brand = null;
+    const dmg = 12 * b.m + Math.min(b.acc, 600) * 0.4;
+    drop(b.el, e.x, e.y, dmg, 26); g.shake = Math.max(g.shake, 3); g.emit('brandPop', { e, acc: b.acc });
+    if (b.acc > 30) g.floatText(e.x, e.y - 24, 'BRAND', ELEMS[b.el].ramp[4], 0.7);
   }
   /** 검막이 끝날 때: 막아 낸 만큼 크게 터진다 */
   function shieldBurst() {
@@ -623,6 +776,28 @@ export function createSim(hooks = {}) {
         }
         // 도는 것들은 적의 탄도 걷어낸다
         for (const b of g.projs) if (b.hostile) for (let k = 0; k < f.n; k++) { const a = f.t * 7 + (k / f.n) * TAU; if (hyp(f.x + Math.cos(a) * f.rad - b.x, f.y + Math.sin(a) * f.rad - b.y) < 6) { b.life = 0; g.burst(b.x, b.y, 0xffffff, 3, 60); } }
+      } else if (f.kind === 'hz') {
+        if (f.owner) { if (f.owner.dead) f.life = f.t; f.x = f.owner.x; f.y = f.owner.y; }
+        if (f.t >= f.warn) {
+          if (!f.boom) { f.boom = true; if (f.shape === 'circle') { g.shake = Math.max(g.shake, 2); g.burst(f.x, f.y, f.ramp ? f.ramp[3] : 0xff5060, 6, 80); } }
+          // 한 번만 맞는다. 검막은 막아 내고(반격 횟수에 더해진다), 대시·무적이면 지나간다
+          if (!f.hit && f.dmg > 0 && hzHits(f, p)) {
+            if (p.shieldT > 0) { f.hit = true; p.shieldN = (p.shieldN ?? 0) + 1; }
+            else if (p.invuln <= 0 && p.dashT <= 0 && !g.hidden) { f.hit = true; hurt(f.dmg); }
+          }
+        }
+      } else if (f.kind === 'brand') {
+        for (const e of f.list) if (e.brand && !e.dead) { e.brand.t -= dt; if (e.brand.t <= 0) popBrand(e); }
+        f.list = f.list.filter((e) => e.brand && !e.dead);
+        if (!f.list.length) f.life = f.t;
+      } else if (f.kind === 'ward') {
+        // 결계: 안의 적은 느려지고 0.5초마다 베이며, 안에 선 나는 평타가 30% 세진다
+        for (const e of g.enemies) if (!e.dead && hyp(e.x - f.x, e.y - f.y) < f.rad + e.r) e.slow = Math.max(e.slow, 0.2);
+        if (hyp(p.x - f.x, p.y - f.y) < f.rad) p.wardT = 0.15;
+        if (f.t >= f.next) {
+          f.next += 0.5;
+          for (const e of g.enemies) if (!e.dead && hyp(e.x - f.x, e.y - f.y) < f.rad + e.r) { g.hitEnemy(e, f.dmg, {}); if (Math.random() < 0.5) elemBurst(g, f.elem, e.x, e.y - 4, 0.35); }
+        }
       } else if (f.kind === 'chain') {
         if (f.t >= f.next && f.done.size < f.hops) {
           f.next += 0.085;
@@ -660,7 +835,13 @@ export function createSim(hooks = {}) {
       for (const e of g.enemies) if (!e.dead) { const el = h.spec.elems[h.ticks % h.spec.elems.length]; g.hitEnemy(e, dmg, { elem: el, chained: true, quiet: !last }); if (last) e._quiet = 0; }
       g.emit(last ? 'hiddenEnd' : 'hiddenTick', h.ticks);
     }
-    if (h.t >= D) { g.hidden = null; g.flash = 0.25; }
+    if (h.t >= D) { g.hidden = null; g.flash = 0.25; afterglow(h.spec); }
+  }
+  /** 여운: 히든 스킬이 끝나면 주 검술 × 주 속성 스킬이 공짜로 한 번 더 (피해 2배) */
+  function afterglow(spec) {
+    const sk = SKILLS[spec.after]; if (!sk) return;
+    g.emit('afterglow', { spec, sk });
+    doSkill(sk, {}, { free: true, mul: 2, auto: true });
   }
 
   // ---- 스테이지 ------------------------------------------------------------------------------------------------

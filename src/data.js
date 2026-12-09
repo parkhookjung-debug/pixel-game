@@ -1,4 +1,4 @@
-// data.js — 속성 10 × 검술 10 = 스킬 100개, 그리고 5개 조합에서 히든 스킬을 절차적으로 만드는 생성기.
+// data.js — 속성 10 × 검술 14 = 스킬 140개, 그리고 5개 조합에서 히든 스킬을 절차적으로 만드는 생성기.
 // DOM과 렌더러를 모르는 순수 모듈이라 Node에서도 테스트할 수 있다 (tools/test-data.mjs).
 
 /** 속성: 스킬 이름의 앞부분, 적중 효과, 색. ramp는 어두움 → 밝음 5단계 (팔레트와 이펙트에 같이 쓴다). */
@@ -28,6 +28,11 @@ export const ARCHS = [
   { key: 'rain', name: '검우', suffix: '우', cd: 6, look: 'drop', how: '조준', howDesc: '누르고 있으면 떨어질 자리가 앞으로 밀려 나가고, 놓으면 쏟아진다', desc: '조준한 자리에 검의 비를 내린다' },
   { key: 'chain', name: '연환섬', suffix: '연', cd: 7, look: 'drop', how: '즉발', howDesc: '바로 나간다. 마지막 일격은 크게 터진다', desc: '적 최대 6명 사이를 순간이동하며 벤다' },
   { key: 'buff', name: '검심', suffix: '심', cd: 12, look: 'drop', how: '즉발', howDesc: '바로 나간다. 검심 동안 평타 네 번째마다 속성 일격이 함께 터진다', desc: '5초간 평타 속도 +60%, 피해 +50%' },
+  // ---- 새 검술 (히든 스킬 화면에서는 hidden 검술의 그림을 빌려 쓴다) ----
+  { key: 'flurry', name: '난무', suffix: '난', cd: 7, look: 'ring', hidden: 'cross', how: '연타', howDesc: '2.5초 동안 누를 때마다 마우스 쪽을 벤다. 여섯 번째(또는 시간이 끝날 때) 벤 횟수만큼 크게 터진다', desc: '앞을 난도질하다가 마무리로 터뜨린다' },
+  { key: 'iaido', name: '발도', suffix: '도', cd: 6, look: 'drop', hidden: 'dash', how: '타이밍', howDesc: '누르면 칼을 거두고 기다린다. 손끝에 별이 반짝일 때 다시 누르면 완벽한 발도(피해 3배)', desc: '마우스 쪽으로 한 줄기 일섬을 그으며 건너간다' },
+  { key: 'brand', name: '낙인', suffix: '인', cd: 8, look: 'drop', hidden: 'strike', how: '낙인', howDesc: '마우스에 가까운 적 3명에게 6초 낙인. 그동안 받은 피해가 쌓였다가 낙인이 끝나거나 죽을 때 터진다', desc: '낙인 찍힌 적이 받은 피해를 모아 폭발시킨다' },
+  { key: 'ward', name: '결계', suffix: '계', cd: 10, look: 'drop', hidden: 'shield', how: '결계', howDesc: '마우스 자리에 5초 결계를 친다. 안의 적은 느려지고 계속 피해를 입고, 안에 선 나는 평타가 30% 세진다', desc: '땅에 결계를 그어 그 안을 나의 땅으로 만든다' },
 ];
 
 /** 속성이 검술의 모양을 바꾸는 방식 (색만 다른 게 아니라 움직임·뒤끝이 다르다) */
@@ -44,7 +49,7 @@ export const LOOKS = {
   void: { wave: '검기가 공간을 건너뛰며 나아가고, 지난 자리가 한 번 더 베인다', drop: '허공에 균열이 열려 X자로 벤 뒤 한 번 더 벤다', ring: '주위 허공 여기저기서 검이 튀어나와 벤다', orb: '허공 조각' },
 };
 
-/** 스킬 100개: id = 검술 × 10 + 속성 */
+/** 스킬 140개: id = 검술 × 10 + 속성 */
 export const SKILLS = [];
 for (let a = 0; a < ARCHS.length; a++) for (let e = 0; e < ELEMS.length; e++) {
   const A = ARCHS[a], E = ELEMS[e];
@@ -74,20 +79,64 @@ export function mulberry32(a) {
 }
 
 // ---- 히든 스킬 -----------------------------------------------------------------------------------------------
-// 100C5 = 75,287,520개 조합을 손으로 만들 수 없으니, 조합 자체를 설계도로 쓴다.
+// 140C5 = 416,965,528개 조합을 손으로 만들 수 없으니, 조합 자체를 설계도로 쓴다.
 //   1) 정렬한 5개 id → 해시 = 시드. 같은 조합은 언제나 같은 히든 스킬, 다른 조합은 다른 스킬.
 //   2) 속성 구성 → 색 팔레트, 적중 효과(5개 속성 효과가 전부 실린다), 이름 머리.
 //   3) 검술 구성 → 화면 전체를 채우는 '레이어'. 서로 다른 검술 하나마다 레이어 하나 (최대 5겹).
 //      레이어마다 시드에서 뽑은 개수·속도·각도·회전 방향이 달라 같은 검술 구성이어도 모양이 다르다.
-//   4) 다양성(서로 다른 속성 수, 검술 수)과 특수 조합(같은 속성 5개 = 순(純), 모두 다름 = 만상(萬象)) → 위력과 칭호.
-const MID = ['천', '만', '무', '극', '멸', '섬', '귀', '황', '신', '룡', '혼', '령', '월', '성', '진', '파', '광', '류', '화', '겁', '명', '현', '태', '운'];
-const FORMS = ['일', '이', '삼', '사', '오', '육', '칠', '팔', '구'];
+//   4) 겹침(같은 속성·검술이 많을수록)과 특수 조합(같은 속성 5개 = 순(純), 같은 검술 5개 = 극(極), 모두 다름 = 만상(萬象)) → 위력과 등급.
+//   5) 이름 = 주 속성의 이미지 + 주 검술의 동작 + 둘째 검술 끝 글자, 구결 한 줄, 끝난 뒤 '여운'으로 주 스킬 한 번 더.
+/** 히든 스킬 이름 재료: 속성의 이미지(2자) · 검술의 동작(2자) · 구결(앞 구절은 속성, 뒤 구절은 검술) */
+const E_WORD = {
+  fire: ['홍염', '겁화', '열양', '작열', '화룡', '염천'], ice: ['설월', '빙하', '한설', '상화', '빙룡', '동천'],
+  thunder: ['천뢰', '뇌정', '섬전', '벽력', '뇌룡', '광뢰'], wind: ['광풍', '질풍', '풍운', '청람', '풍룡', '선풍'],
+  earth: ['태산', '굉지', '붕산', '반석', '지룡', '대지'], poison: ['만독', '독무', '사영', '부식', '독룡', '녹무'],
+  light: ['성휘', '광명', '천광', '서광', '성룡', '일륜'], dark: ['흑야', '암영', '묵운', '명계', '흑룡', '야천'],
+  blood: ['혈해', '혈월', '단심', '적혈', '혈룡', '홍루'], void: ['무극', '허공', '태허', '공명', '무영', '현허'],
+};
+const A_WORD = {
+  wave: ['참월', '단월', '파천', '일섬'], spin: ['선회', '와류', '회천', '윤무'], dash: ['섬광', '유성', '질주', '전보'],
+  strike: ['낙성', '강림', '천강', '추성'], shield: ['철벽', '불괴', '반천', '수호'], orbit: ['비검', '유검', '만검', '회검'],
+  cross: ['십자', '종횡', '사방', '열십'], rain: ['검우', '만천', '폭우', '낙화'], chain: ['연환', '백보', '영보', '순보'],
+  buff: ['검심', '무아', '심검', '명경'], flurry: ['난무', '백화', '연참', '광란'], iaido: ['발도', '일도', '거합', '섬도'],
+  brand: ['낙인', '각인', '저주', '인장'], ward: ['결계', '진법', '성역', '영역'],
+};
+const E_VERSE = {
+  fire: ['붉은 불길이 하늘을 삼키고', '겁화가 대지를 태우고', '타오르는 용이 울부짖고'],
+  ice: ['설월이 차갑게 빛나고', '얼어붙은 바람이 숨을 멎게 하고', '천 년 빙하가 깨어나고'],
+  thunder: ['천둥이 구름을 찢고', '벼락이 아홉 번 떨어지고', '번개의 뱀이 하늘을 달리고'],
+  wind: ['광풍이 산을 넘고', '보이지 않는 칼바람이 일고', '회오리가 하늘에 닿고'],
+  earth: ['태산이 무너지고', '대지가 갈라져 울고', '바위가 하늘로 솟구치고'],
+  poison: ['독안개가 소리 없이 번지고', '푸른 독이 피어나고', '만 가지 독이 춤추고'],
+  light: ['새벽빛이 어둠을 가르고', '성스러운 빛이 쏟아지고', '하늘의 문이 열리고'],
+  dark: ['밤이 낮을 삼키고', '그림자가 일어서고', '검은 달이 떠오르고'],
+  blood: ['핏빛 달이 차오르고', '붉은 비가 내리고', '끓는 피가 검을 부르고'],
+  void: ['허공이 접히고', '시간이 멈추고', '없는 곳에서 검이 피어나고'],
+};
+const A_VERSE = {
+  wave: ['초승달 검기가 천지를 가른다', '한 줄기 참격이 끝없이 뻗는다'], spin: ['회오리치는 검이 모든 것을 휩쓴다', '검의 원이 세상을 감는다'],
+  dash: ['한 걸음에 천 리를 벤다', '섬광이 지난 자리에 적이 없다'], strike: ['하늘의 검이 비처럼 꽂힌다', '별이 떨어져 적을 심판한다'],
+  shield: ['어떤 칼도 이 벽을 넘지 못한다', '막아 낸 모든 것이 되돌아간다'], orbit: ['천 자루 비검이 주인을 지킨다', '떠도는 검들이 적을 찾아간다'],
+  cross: ['네 갈래 검이 사방을 끊는다', '종횡의 검이 세상을 나눈다'], rain: ['검의 비가 그치지 않는다', '만 자루 검이 하늘에서 쏟아진다'],
+  chain: ['그림자처럼 적 사이를 건넌다', '백 걸음에 백 명을 벤다'], buff: ['마음이 곧 검이 된다', '검과 하나 되어 끝없이 벤다'],
+  flurry: ['셀 수 없는 칼날이 꽃처럼 흩날린다', '멈추지 않는 칼부림이 폭풍이 된다'], iaido: ['칼집을 떠난 순간 이미 끝났다', '단 한 번의 발도가 모든 것을 가른다'],
+  brand: ['새겨진 낙인이 피어나 터진다', '저주받은 자는 스스로 무너진다'], ward: ['결계 안은 오직 나의 땅이다', '그어 놓은 선을 넘는 자 없다'],
+};
+/** 등급: 같은 속성·검술이 겹칠수록(모으기 어려울수록) 위력과 등급이 오른다. 극의는 특수 조합(순·만상·극)만 */
+export const RANKS = [
+  { name: '절초', hanja: '絶招', min: 0 }, { name: '오의', hanja: '奧義', min: 580 }, { name: '비전', hanja: '秘傳', min: 625 },
+  { name: '신기', hanja: '神技', min: 670 }, { name: '극의', hanja: '極意', min: Infinity },
+];
 
-export const C100_5 = 75287520;
 
-/** 5개 조합의 사전식 순번 (0 .. C(100,5)-1): '제 n 식' 번호로 쓴다 — 조합마다 하나뿐인 번호 */
+const nCk = (n, k) => { let r = 1; for (let i = 1; i <= k; i++) r = (r * (n - k + i)) / i; return Math.round(r); };
+/** 히든 스킬 수 = 스킬 수 C 5 (스킬 140개 → 416,965,528) */
+export const COMBOS = nCk(SKILLS.length, 5);
+export const C100_5 = COMBOS; // 예전 이름 (hud.js가 쓴다)
+
+/** 5개 조합의 사전식 순번 (0 .. C(140,5)-1): '제 n 식' 번호로 쓴다 — 조합마다 하나뿐인 번호 */
 export function comboIndex(ids) {
-  const s = [...ids].sort((a, b) => a - b), n = 100, k = 5;
+  const s = [...ids].sort((a, b) => a - b), n = SKILLS.length, k = 5;
   const C = (a, b) => { if (b < 0 || b > a) return 0; let r = 1; for (let i = 1; i <= b; i++) r = (r * (a - b + i)) / i; return Math.round(r); };
   let idx = 0, prev = -1;
   for (let i = 0; i < k; i++) {
@@ -103,35 +152,43 @@ export function genHidden(ids) {
   const seed = hashStr(sorted.join(','));
   const rng = mulberry32(seed);
   const sk = sorted.map((i) => SKILLS[i]);
-  const ec = new Array(10).fill(0), ac = new Array(10).fill(0);
+  const ec = new Array(ELEMS.length).fill(0), ac = new Array(ARCHS.length).fill(0);
   for (const s of sk) { ec[s.elem]++; ac[s.arch]++; }
   const byCount = (c) => c.map((n, i) => [n, i, rng()]).filter((x) => x[0] > 0).sort((a, b) => b[0] - a[0] || a[2] - b[2]).map((x) => x[1]);
   const elems = byCount(ec), archs = byCount(ac);
   const domE = elems[0], domA = archs[0];
 
   const layers = archs.map((a, i) => ({
-    arch: a, key: ARCHS[a].key, weight: ac[a],
+    arch: a, key: ARCHS[a].hidden ?? ARCHS[a].key, weight: ac[a],
     n: 3 + Math.floor(rng() * 5) + ac[a] * 2,
     speed: 0.6 + rng() * 1.2, angle: rng() * Math.PI * 2, rot: rng() < 0.5 ? -1 : 1,
     p1: rng(), p2: rng(), p3: rng(), elem: elems[i % elems.length],
   }));
 
   const pure = elems.length === 1, all = elems.length === 5 && archs.length === 5, mono = archs.length === 1;
-  const m1 = MID[Math.floor(rng() * MID.length)];
-  let m2 = MID[Math.floor(rng() * MID.length)]; if (m2 === m1) m2 = MID[(MID.indexOf(m1) + 7) % MID.length];
+  const pick = (arr) => arr[Math.floor(rng() * arr.length)];
+  // 이름: 주 속성의 이미지 + 주 검술의 동작 + 둘째 검술의 끝 글자 (예: 홍염낙성섬 · 설월회천난)
+  const subA = archs[1] ?? domA;
+  const name = `${pick(E_WORD[ELEMS[domE].key])}${pick(A_WORD[ARCHS[domA].key])}${ARCHS[subA].suffix}`;
   const head = pure ? '순(純)' : all ? '만상(萬象)' : mono ? '극(極)' : '';
-  const title = elems.slice(0, 2).map((e) => ELEMS[e].title).join('');
-  const name = `${head ? head + ' ' : ''}${title} · ${m1}${m2}${ARCHS[domA].suffix}`;
   const index = comboIndex(sorted);
-  const form = `비오의 제${(index + 1).toLocaleString('ko-KR')}식`;
   const code = seed.toString(16).toUpperCase().padStart(8, '0');
-
-  const power = Math.round((220 + 35 * elems.length + 35 * archs.length) * (pure || all || mono ? 1.5 : 1));
+  // 위력: 흔한 조합(속성·검술이 거의 다 다름)이 535, 같은 속성·검술이 겹칠수록(모으기 어려울수록) 세진다. 특수 조합은 900
+  const power = all ? 855 : pure || mono ? 900 : 535 + 45 * (9 - elems.length - archs.length);
+  // 등급: 위력으로 정하고, 특수 조합은 언제나 극의
+  const rank = head ? RANKS[RANKS.length - 1] : [...RANKS].reverse().find((r) => power >= r.min);
+  const form = `${rank.name}(${rank.hanja})${head ? ' · ' + head : ''} 제${(index + 1).toLocaleString('ko-KR')}식`;
+  // 구결: 앞 구절은 주 속성(둘째 속성이 있으면 그쪽 구절과 섞는다), 뒤 구절은 주 검술
+  const eV = pick(E_VERSE[ELEMS[elems[1] != null && rng() < 0.35 ? elems[1] : domE].key]);
+  const verse = `${eV}, ${pick(A_VERSE[ARCHS[domA].key])}.`;
+  // 여운: 히든 스킬이 끝난 뒤 주 검술 × 주 속성 스킬이 공짜로 한 번 더 (피해 2배)
+  const afterSk = SKILLS[domA * ELEMS.length + domE];
   const palette = [];
   for (const e of elems) palette.push(ELEMS[e].ramp[2], ELEMS[e].ramp[3]);
   palette.push(ELEMS[domE].ramp[4]);
 
   const blurb = `${layers.map((l) => ARCHS[l.arch].name).join(' + ')} — 화면 전체에 겹쳐 펼쳐진다. ` +
-    `${elems.map((e) => ELEMS[e].kr).join('·')} 속성이 모든 적에게 실린다.`;
-  return { ids: sorted, seed, code, index, name, form, head, elems, archs, domE, domA, layers, power, palette, blurb, duration: 3.4 };
+    `${elems.map((e) => ELEMS[e].kr).join('·')} 속성이 모든 적에게 실린다. 여운: ${afterSk.name} (피해 2배).`;
+  return { ids: sorted, seed, code, index, name, form, head, rank: rank.name, verse, after: afterSk.id, afterName: afterSk.name,
+    elems, archs, domE, domA, layers, power, palette, blurb, duration: 3.4 };
 }

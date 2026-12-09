@@ -4,12 +4,13 @@ import {
   bakeScene, Z, rampFrom, buildPalette, registerPalette, hexToLinear,
   shapeRect, shapeBlob, formFlat, formRelief, patternOf, paintSurface, font, scaleFont, FONT_BOLD, FONT_UI,
 } from '../engine/pixelcore.js';
-import { ELEMS, ARCHS } from './data.js?v=mxer7rc6';
-import { SPRITES, drawSprite, spritePixels } from './sprites.js?v=mxer7rc6';
-import { drawParts, trail, part, elemBurst } from './pfx.js?v=mxer7rc6';
-import { W, H, ARENA } from './sim.js?v=mxer7rc6';
-import { FORMS, DYES, dyeOf } from './forge.js?v=mxer7rc6';
-import { drawSkillProj, drawSkillFx, drawSkillUI } from './skillfx.js?v=mxer7rc6';
+import { ELEMS, ARCHS } from './data.js?v=mxfk3u4r';
+import { SPRITES, drawSprite, spritePixels } from './sprites.js?v=mxfk3u4r';
+import { drawParts, trail, part, elemBurst } from './pfx.js?v=mxfk3u4r';
+import { W, H, ARENA } from './sim.js?v=mxfk3u4r';
+import { FORMS, DYES, dyeOf } from './forge.js?v=mxfk3u4r';
+import { drawSkillProj, drawSkillFx, drawSkillUI } from './skillfx.js?v=mxfk3u4r';
+import { drawGameFx } from './gamefx.js?v=mxfk3u4r'; // 게임성 쪽 새 규칙의 그림 (보스 위험 지대·낙인·결계)
 
 const TAU = Math.PI * 2;
 
@@ -416,7 +417,7 @@ export function drawFx(r, g) {
   drawSkillUI(r, g);
   for (const f of g.fx) {
     if (f.t < 0) continue;
-    if (drawSkillFx(r, g, f)) continue;
+    if (drawSkillFx(r, g, f) || drawGameFx(r, g, f)) continue;
     const k = f.t / f.life, E = f.elem != null ? ELEMS[f.elem].ramp : RAMP.white;
     fx.style({ blend: 'add', lit: false, gain: 1.4, z: 0 });
     switch (f.kind) {

@@ -10,11 +10,11 @@
 | 담당 | 누가 | 파일 |
 |---|---|---|
 | **디자인** (그래픽·연출·UI 모양) | Codex | `src/sprites.js` 캐릭터 도트 · `src/render.js` 그리기 · `src/skillfx.js` 스킬 이펙트 · `src/pfx.js` 파티클 · `src/fallback.js` 간이 렌더러 · `index.html`의 CSS · `src/forge.js`의 `swordPixels`/`paintSword`와 각 검의 `pal`·모양 값 · `src/hud.js`의 마크업 모양 |
-| **게임성** (규칙·밸런스·진행) | Claude | `src/sim.js` 전투·스테이지 · `src/data.js` 스킬·히든 스킬 수치 · `src/forge.js`의 강화 확률·비용·검 능력치(`game`, `swordStats`) · `src/main.js` 입력·흐름 · `tools/test-*.mjs` · `DESIGN.md` 규칙 |
+| **게임성** (규칙·밸런스·진행) | Claude | `src/sim.js` 전투·스테이지 · `src/data.js` 스킬·히든 스킬 수치 · `src/gamefx.js` 새 규칙의 최소 그림(보스 위험 지대·낙인·결계 — 다듬기는 Codex 환영, 판정 값은 그대로) · `src/forge.js`의 강화 확률·비용·검 능력치(`game`, `swordStats`) · `src/main.js` 입력·흐름 · `tools/test-*.mjs` · `DESIGN.md` 규칙 |
 
 겹치는 곳의 약속:
 
-- **render.js / skillfx.js는 sim의 상태를 읽기만 한다.** sim이 만드는 이름은 그대로 둔다: `g.fx`의 `kind`(`pillar`·`spin`·`zone`·`beam`·`marks`·`seal`·`orbit`·`shock`·`implode`·`siphon`·`click` …), 투사체 `b.kind`(`crescent`·`spear`·`shard`·`tornado`·`glob`·`dorb`·`scythe`·`flyblade`·`swave`·`arrow`·`orb`), 필드(`elem`, `style`, `t`, `life`, `hitAt`, `rad` …), 플레이어 표시 상태(`p.charging`, `p.aiming`). 새 그림이 새 데이터가 필요하면 게임성 쪽에 요청한다.
+- **render.js / skillfx.js는 sim의 상태를 읽기만 한다.** sim이 만드는 이름은 그대로 둔다: `g.fx`의 `kind`(`pillar`·`spin`·`zone`·`beam`·`marks`·`seal`·`orbit`·`shock`·`implode`·`siphon`·`click`·`hz`·`brand`·`ward` …), 투사체 `b.kind`(`crescent`·`spear`·`shard`·`tornado`·`glob`·`dorb`·`scythe`·`flyblade`·`swave`·`arrow`·`orb`), 필드(`elem`, `style`, `t`, `life`, `hitAt`, `rad` …), 플레이어 표시 상태(`p.charging`, `p.aiming`). 새 그림이 새 데이터가 필요하면 게임성 쪽에 요청한다.
 - 판정 크기(적 `r`, 스킬 `rad`, 사거리)는 게임성 쪽 값이다. 그림을 키우더라도 판정 숫자는 바꾸지 않는다.
 - `hud.js`의 문구·버튼 동작은 게임성, 생김새(클래스·CSS·배치)는 디자인.
 
@@ -29,8 +29,9 @@
 ## 확인
 
 ```
-node tools/test-data.mjs     # 스킬 100개·히든 생성기
-node tools/test-skills.mjs   # 스킬 100개를 발동 방식대로 눌러 오류·적중
+node tools/test-data.mjs     # 스킬 140개·히든 생성기
+node tools/test-skills.mjs   # 스킬 140개를 발동 방식대로 눌러 오류·적중
+node tools/test-boss.mjs     # 보스 10명 고유 기술·광폭화
 node tools/test-aim.mjs      # 마우스 조준·클릭 튕겨내기
 node tools/test-sim.mjs 6    # 봇이 한 판 끝까지 (victory가 나와야 한다)
 ```

@@ -5,8 +5,8 @@
 //   몸 주위     불꽃 고리 · 얼음 가시 원 · 전격 구체 · 회오리 · 충격파 · 독안개 · 빛살 · 소용돌이 · 피의 칼날 · 글리치
 // 판정은 sim.js가 하고 여기서는 g.projs / g.fx를 읽어 그리기만 한다. render.js가 부른다.
 import { hexToLinear } from '../engine/pixelcore.js';
-import { ELEMS } from './data.js?v=mxer7rc6';
-import { part, trail } from './pfx.js?v=mxer7rc6';
+import { ELEMS } from './data.js?v=mxfk3u4r';
+import { part, trail } from './pfx.js?v=mxfk3u4r';
 
 const TAU = Math.PI * 2;
 const rnd = (s, i) => { const v = Math.sin(s * 12.9898 + i * 78.233) * 43758.5453; return v - Math.floor(v); };

@@ -1,8 +1,8 @@
 // hud.js — 한국어가 필요한 화면(HUD, 메뉴, 스킬 카드, 히든 스킬 이름)은 DOM으로 그린다.
 // pixelcore의 비트맵 폰트는 ASCII만 있어서, 게임 화면 위 숫자·영문 알림만 캔버스에 그린다.
-import { SKILLS, ELEMS, ARCHS, genHidden, C100_5 } from './data.js?v=mxer7rc6';
-import { STAGES } from './sim.js?v=mxer7rc6';
-import { FORMS, PATHS, DYES, HIDDEN_SWORDS, hiddenSword, MAX_LV, tierOf, formOf, costOf, rateOf, bonusOf, swordStats, enhance, saveForge, paintSword } from './forge.js?v=mxer7rc6';
+import { SKILLS, ELEMS, ARCHS, genHidden, C100_5 } from './data.js?v=mxfk3u4r';
+import { STAGES } from './sim.js?v=mxfk3u4r';
+import { FORMS, PATHS, DYES, HIDDEN_SWORDS, hiddenSword, MAX_LV, tierOf, formOf, costOf, rateOf, bonusOf, swordStats, enhance, saveForge, paintSword } from './forge.js?v=mxfk3u4r';
 
 const $ = (sel) => document.querySelector(sel);
 const hex = (c) => '#' + c.toString(16).padStart(6, '0');
@@ -112,11 +112,12 @@ export function createHud(g, actions) {
       <tr><td>튕겨내기</td><td>날아오는 화살·마탄을 <b>마우스로 정확히 클릭</b>하면 쏜 적에게 되돌려 보낸다. 대신 <b>내 연타가 끊긴다</b> (검막 중에는 저절로 튕겨 내고 연타도 안 끊김)</td></tr>
       <tr><td>조준</td><td>바라보는 방향과 스킬은 <b>마우스</b>를 따른다: 검기·돌진은 마우스 쪽으로, 검우는 마우스 자리에, 천강검·연환섬·비검 사출은 마우스에 가까운 적부터</td></tr>
       <tr><td>보스 그로기</td><td>보스를 3번 패링하면 그로기: 받는 피해 2배</td></tr>
+      <tr><td>보스 패턴</td><td>보스마다 고유 기술이 있다. 바닥의 <b>붉은 경고</b>(내려찍기·검선·충격파)는 패링이 안 된다 — 피하거나 대시 무적으로 넘긴다. 체력이 절반이 되면 <b>광폭화</b></td></tr>
       <tr><td>대시</td><td>Space / Shift (잠깐 무적)</td></tr>
       <tr><td>몰려오는 적</td><td>작은 도깨비 떼는 닿기만 해도 아프다 — 베어 넘기거나 대시로 빠져나간다. 정해진 시간을 버티면 보스가 온다</td></tr>
       <tr><td>스킬</td><td>1 ~ 5 — 슬롯은 스테이지를 진행하며 열린다 (1장 중간보스·최종보스, 2장 중간보스·최종보스)</td></tr>
-      <tr><td>발동 방식</td><td>스킬마다 다르다: <b>모으기</b> 누르고 있다 놓기 · <b>유지</b> 누르는 동안 · <b>연속</b> 다시 눌러 이어 가기 · <b>표식</b> 찍고 다시 눌러 터뜨리기 · <b>조준</b> 누른 채 거리 정하기 · <b>설치</b> 밟으면 터지는 검인 · <b>사출</b> 다시 눌러 날리기 · <b>반격</b> 막은 만큼 터짐</td></tr>
-      <tr><td>히든 스킬</td><td>R — 스킬 5개가 모이면 그 조합만의 풀스크린 히든 스킬이 열린다. 게이지 100에서 발동</td></tr>
+      <tr><td>발동 방식</td><td>스킬마다 다르다: <b>모으기</b> 누르고 있다 놓기 · <b>유지</b> 누르는 동안 · <b>연속</b> 다시 눌러 이어 가기 · <b>표식</b> 찍고 다시 눌러 터뜨리기 · <b>조준</b> 누른 채 거리 정하기 · <b>설치</b> 밟으면 터지는 검인 · <b>사출</b> 다시 눌러 날리기 · <b>반격</b> 막은 만큼 터짐 · <b>연타</b> 창 안에서 마구 누르기 · <b>타이밍</b> 별이 뜰 때 다시 누르기 · <b>낙인</b> 받은 피해를 모아 터뜨리기 · <b>결계</b> 안의 적은 느려지고 나는 세진다</td></tr>
+      <tr><td>히든 스킬</td><td>R — 스킬 5개가 모이면 그 조합만의 풀스크린 히든 스킬이 열린다. 게이지 100에서 발동. 조합마다 이름·등급(절초·오의·비전·신기·극의)·구결이 있고, 끝나면 <b>여운</b>으로 주 스킬이 한 번 더 (피해 2배)</td></tr>
       <tr><td>일시정지</td><td>Esc</td></tr></table>
       <div class="btns"><button id="bBack">돌아가기</button></div></div>`, 'dark');
     $('#bBack').onclick = back;
@@ -134,11 +135,11 @@ export function createHud(g, actions) {
     $('#bRe').onclick = () => lab();
     $('#bBack').onclick = title;
   }
-  function pick5() { const s = new Set(); while (s.size < 5) s.add(Math.floor(Math.random() * 100)); return [...s]; }
+  function pick5() { const s = new Set(); while (s.size < 5) s.add(Math.floor(Math.random() * SKILLS.length)); return [...s]; }
   function hiddenCard(h) {
     const cols = h.elems.map((e) => hex(ELEMS[e].ramp[2]));
     return `<div class="hcard" style="--g:linear-gradient(90deg,${cols.join(',')}${cols.length === 1 ? ',' + cols[0] : ''})">
-      <div class="hform">${esc(h.form)} · #${h.code}</div><div class="hname">${esc(h.name)}</div>
+      <div class="hform">${esc(h.form)} · #${h.code}</div><div class="hname">${esc(h.name)}</div><div class="cdesc">「${esc(h.verse)}」</div>
       <div class="cdesc">${esc(h.blurb)}</div><div class="cdesc">위력 ${h.power} · 레이어 ${h.layers.length}겹</div></div>`;
   }
 
@@ -232,13 +233,15 @@ export function createHud(g, actions) {
     else if (name === 'stage' && d === 1) { lastSwordSig = ''; showBanner(`제${d}장 · ${STAGES[d - 1].name}`, '검 한 자루로 세상을 평정하라'); }
     else if (name === 'stage') showBanner(`제${d}장 · ${STAGES[d - 1].name}`, d === 1 ? '검 한 자루로 세상을 평정하라' : '다음 땅으로');
     else if (name === 'offer') offer(d);
+    else if (name === 'enrage') showBanner(`${d.name || '보스'} — 광폭화`, '패턴이 빨라지고 고유 기술이 잦아진다', true);
+    else if (name === 'afterglow') showBanner(`여운 — ${d.sk.name}`, `${d.spec.name}의 끝에서 한 번 더 (피해 2배)`);
     else if (name === 'dead') setTimeout(() => end(false), 900);
     else if (name === 'victory') setTimeout(() => end(true), 600);
     else if (name === 'hiddenUnlocked') {
       const dex = loadDex(), isNew = !dex[d.seed]; dex[d.seed] = d.name; saveDex(dex);
       if (!g.lab) showBanner(`히든 스킬 해금${isNew ? ' (신규 발견)' : ''}`, `${d.name} — ${d.form}`);
     } else if (name === 'hidden') {
-      hiddenTitle.innerHTML = `<div class="hf">${esc(d.form)}</div><div class="hn">${esc(d.name)}</div><div class="hbar"></div>`;
+      hiddenTitle.innerHTML = `<div class="hf">${esc(d.form)}</div><div class="hn">${esc(d.name)}</div><div class="hbar"></div><div class="hf hv">${esc(d.verse)}</div>`;
       hiddenTitle.style.setProperty('--c1', hex(ELEMS[d.domE].ramp[3]));
       hiddenTitle.style.setProperty('--g', `linear-gradient(90deg,${d.elems.map((e) => hex(ELEMS[e].ramp[3])).join(',')}${d.elems.length === 1 ? ',#ffffff' : ''})`);
       hiddenTitle.className = 'on'; setTimeout(() => { hiddenTitle.className = 'off'; }, d.duration * 1000 - 300);
