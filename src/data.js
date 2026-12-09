@@ -192,3 +192,26 @@ export function genHidden(ids) {
   return { ids: sorted, seed, code, index, name, form, head, rank: rank.name, verse, after: afterSk.id, afterName: afterSk.name,
     elems, archs, domE, domA, layers, power, palette, blurb, duration: 3.4 };
 }
+
+// ---- 비급(秘笈): 한 판 동안만 가는 수련서. 비급의 문·저주의 문·시련의 문·상점·시간의 문에서 얻는다 --------------------
+// 효과는 sim.js가 g.relics(키 집합)를 보고 적용한다. 같은 비급은 한 판에 한 번.
+export const RELICS = [
+  { key: 'iron', name: '철갑공', desc: '최대 체력 +25 (그만큼 회복)' },
+  { key: 'swift', name: '쾌검결', desc: '평타 속도 +15%' },
+  { key: 'mirror', name: '명경지수', desc: '패링 창 +40%' },
+  { key: 'wind', name: '질풍보법', desc: '대시 재사용 -30%' },
+  { key: 'scroll', name: '오의서', desc: '스킬 피해 +20%' },
+  { key: 'wheel', name: '회천심법', desc: '스킬 재사용 -15%' },
+  { key: 'soul', name: '혼백경', desc: '히든 게이지 +30% 빨리 찬다' },
+  { key: 'leech', name: '흡혈공', desc: '적을 쓰러뜨릴 때마다 체력 회복 (떼거리 0.3, 그 밖 1)' },
+  { key: 'rebound', name: '반탄강기', desc: '튕겨낸 탄의 피해 2배' },
+  { key: 'diamond', name: '금강불괴', desc: '받는 피해 -12%' },
+  { key: 'greed', name: '탐랑경', desc: '얻는 검혼 +40%' },
+  { key: 'chain', name: '연환결', desc: '콤보가 쌓일 때 평타 피해가 1.5배 빨리 오른다' },
+  { key: 'thorn', name: '가시갑', desc: '맞으면 주변 적에게 피해 20' },
+  { key: 'fury', name: '배수진', desc: '체력 40% 이하일 때 주는 피해 +30%' },
+  { key: 'echo', name: '메아리', desc: '스킬을 쓸 때 15% 확률로 재사용 대기가 없다' },
+  { key: 'blink', name: '잔영보', desc: '대시를 시작한 자리에 잔상이 터진다 (피해 12)' },
+  { key: 'harvest', name: '수확', desc: '정예를 쓰러뜨리면 체력 10 회복, 히든 게이지 +10' },
+  { key: 'focus', name: '일점돌파', desc: '보스에게 주는 피해 +15%' },
+];

@@ -1,8 +1,8 @@
 // hud.js — 한국어가 필요한 화면(HUD, 메뉴, 스킬 카드, 히든 스킬 이름)은 DOM으로 그린다.
 // pixelcore의 비트맵 폰트는 ASCII만 있어서, 게임 화면 위 숫자·영문 알림만 캔버스에 그린다.
-import { SKILLS, ELEMS, ARCHS, genHidden, C100_5 } from './data.js?v=mxfkyc15';
-import { STAGES } from './sim.js?v=mxfkyc15';
-import { FORMS, PATHS, DYES, HIDDEN_SWORDS, hiddenSword, MAX_LV, tierOf, formOf, costOf, rateOf, bonusOf, swordStats, enhance, saveForge, paintSword } from './forge.js?v=mxfkyc15';
+import { SKILLS, ELEMS, ARCHS, genHidden, C100_5 } from './data.js?v=mxfmhiz4';
+import { STAGES } from './sim.js?v=mxfmhiz4';
+import { FORMS, PATHS, DYES, HIDDEN_SWORDS, hiddenSword, MAX_LV, tierOf, formOf, costOf, rateOf, bonusOf, swordStats, enhance, saveForge, paintSword } from './forge.js?v=mxfmhiz4';
 
 const $ = (sel) => document.querySelector(sel);
 const hex = (c) => '#' + c.toString(16).padStart(6, '0');
@@ -117,6 +117,8 @@ export function createHud(g, actions) {
       <tr><td>몰려오는 적</td><td>작은 도깨비 떼는 닿기만 해도 아프다 — 베어 넘기거나 대시로 빠져나간다. 정해진 시간을 버티면 보스가 온다</td></tr>
       <tr><td>스킬</td><td>1 ~ 5 — 슬롯은 스테이지를 진행하며 열린다 (1장 중간보스·최종보스, 2장 중간보스·최종보스)</td></tr>
       <tr><td>발동 방식</td><td>스킬마다 다르다: <b>모으기</b> 누르고 있다 놓기 · <b>유지</b> 누르는 동안 · <b>연속</b> 다시 눌러 이어 가기 · <b>표식</b> 찍고 다시 눌러 터뜨리기 · <b>조준</b> 누른 채 거리 정하기 · <b>설치</b> 밟으면 터지는 검인 · <b>사출</b> 다시 눌러 날리기 · <b>반격</b> 막은 만큼 터짐 · <b>연타</b> 창 안에서 마구 누르기 · <b>타이밍</b> 별이 뜰 때 다시 누르기 · <b>낙인</b> 받은 피해를 모아 터뜨리기 · <b>결계</b> 안의 적은 느려지고 나는 세진다</td></tr>
+      <tr><td>길</td><td>장마다 방을 지난다. 방을 정리하면 <b>문</b>을 고른다: 검술·검혼·비급·저주(정예 가득, 큰 보상)·시련(처치 목표)·상점·쉼터. <b>시간의 문</b> 시간 안에 최종 보스를 쓰러뜨리면 비급. 장 사이 <b>갈림길</b>에서 다음 땅을 고른다 (위험한 땅은 검혼 +50%)</td></tr>
+      <tr><td>땅의 기믹</td><td>청죽림 죽창 · 설령 빙판(미끄러짐) · 황도 화살 함정 · 마왕성 용암 · 폐광 낙석(적도 맞는다) · 독늪 독 웅덩이</td></tr>
       <tr><td>히든 스킬</td><td>R — 스킬 5개가 모이면 그 조합만의 풀스크린 히든 스킬이 열린다. 게이지 100에서 발동. 조합마다 이름·등급(절초·오의·비전·신기·극의)·구결이 있고, 끝나면 <b>여운</b>으로 주 스킬이 한 번 더 (피해 2배)</td></tr>
       <tr><td>일시정지</td><td>Esc</td></tr></table>
       <div class="btns"><button id="bBack">돌아가기</button></div></div>`, 'dark');
@@ -165,6 +167,16 @@ export function createHud(g, actions) {
     });
     actions.sound('offer');
   }
+  /** 문·비급·상점·갈림길 고르기 (sim이 choice 이벤트로 부르고 g.pickChoice(i)로 답한다) */
+  function choiceUI(d) {
+    mode = 'pick';
+    const C = { door: '#c8a050', relic: '#f0dc8c', shop: '#8ac0ff', land: '#ff7a7a' }[d.kind] ?? '#888';
+    show(`<div class="panel pick"><h2>${esc(d.title)}</h2><p class="dim">${esc(d.sub ?? '')}</p>
+      <div class="cards">${d.options.map((o, i) => `<button class="card ${o.disabled ? 'off' : ''}" data-i="${i}" style="--c:${o.key === 'cursed' ? '#c040ff' : o.key === 'leave' ? '#888' : C}${o.disabled ? ';opacity:.45' : ''}">
+        <div class="cname">${esc(o.name)}</div><div class="ctag">${esc(o.tag ?? '')}</div><div class="cdesc">${esc(o.desc ?? '')}</div></button>`).join('')}</div></div>`);
+    menu.querySelectorAll('.card').forEach((b) => b.onclick = () => { const i = +b.dataset.i; if (d.options[i].disabled) return; hide(); mode = 'play'; actions.sound('offer'); g.pickChoice(i); });
+    actions.sound('offer');
+  }
   function finish(card, slot) {
     // 스킬을 고른 뒤: 새 스킬 조합에 검이 반응하면 바꿀 검을 고른다 (같은 선택지를 거듭 묻지 않는다)
     if (card && card !== 'heal' && !g.lab) {
@@ -209,7 +221,7 @@ export function createHud(g, actions) {
   function end(win) {
     mode = 'end'; const p = g.player, E = g.endless;
     const head = E ? '무한 모드 종료' : win ? '천하 평정' : '쓰러졌다';
-    const sub = E ? `${clock(E.t)} 버텼다${E.t >= (F.stats.bestEndless ?? 0) - 0.5 ? ' — 최고 기록!' : ` (최고 ${clock(F.stats.bestEndless ?? 0)})`}` : win ? '검 한 자루로 다섯 땅을 모두 평정했다. 그래도 적은 끝없이 몰려온다…' : `${g.stage}장 · ${esc(STAGES[g.stage - 1].name)}에서`;
+    const sub = E ? `${clock(E.t)} 버텼다${E.t >= (F.stats.bestEndless ?? 0) - 0.5 ? ' — 최고 기록!' : ` (최고 ${clock(F.stats.bestEndless ?? 0)})`}` : win ? '검 한 자루로 다섯 땅을 모두 평정했다. 그래도 적은 끝없이 몰려온다…' : `${g.depth ?? g.stage}장 · ${esc(STAGES[g.stage - 1].name)}에서`;
     show(`<div class="panel ${win || E ? 'win' : ''}"><h2>${head}</h2>
       <p class="sub">${sub}</p>
       <table class="stats"><tr><td>처치</td><td>${g.kills}</td></tr><tr><td>최대 연타</td><td>${p.maxCombo}</td></tr><tr><td>모은 검혼</td><td>${g.runSouls} <span class="dim">(보유 ${F.souls})</span></td></tr>${E ? `<tr><td>쓰러뜨린 보스</td><td>${E.bosses}</td></tr>` : ''}</table>
@@ -230,9 +242,11 @@ export function createHud(g, actions) {
     if (name === 'banner') showBanner(d.title, d.sub, d.boss);
     else if (name === 'hsword') { const Y = FORMS[hiddenSword(d).form]; showBanner(`히든 검 해금 — ${Y.name}`, `대장간에서 장착할 수 있다 · ${Y.perk}`, true); }
     else if (name === 'infuse') { if (!g.lab) showBanner(`검에 ${ELEMS[d.main].name}의 기운이 깃들었다`, `평타에도 ${ELEMS[d.main].kr} 효과 — ${ELEMS[d.main].desc}`); }
-    else if (name === 'stage' && d === 1) { lastSwordSig = ''; showBanner(`제${d}장 · ${STAGES[d - 1].name}`, '검 한 자루로 세상을 평정하라'); }
-    else if (name === 'stage') showBanner(`제${d}장 · ${STAGES[d - 1].name}`, d === 1 ? '검 한 자루로 세상을 평정하라' : '다음 땅으로');
+    else if (name === 'stage' && (g.depth ?? 1) === 1 && !g.endless) { lastSwordSig = ''; showBanner(`제1장 · ${STAGES[d - 1].name}`, '검 한 자루로 세상을 평정하라'); }
+    else if (name === 'stage') showBanner(`제${g.endless ? d : g.depth}장 · ${STAGES[d - 1].name}`, STAGES[d - 1].danger ? '위험한 땅 — 검혼 +50%' : '다음 땅으로');
     else if (name === 'offer') offer(d);
+    else if (name === 'choice') choiceUI(d);
+    else if (name === 'relic') showBanner(`비급 — ${d.name}`, d.desc);
     else if (name === 'enrage') showBanner(`${d.name || '보스'} — 광폭화`, '패턴이 빨라지고 고유 기술이 잦아진다', true);
     else if (name === 'afterglow') showBanner(`여운 — ${d.sk.name}`, `${d.spec.name}의 끝에서 한 번 더 (피해 2배)`);
     else if (name === 'dead') setTimeout(() => end(false), 900);
@@ -264,7 +278,7 @@ export function createHud(g, actions) {
     $('#gText').textContent = hasH ? (p.gauge >= 100 ? `R · ${g.hiddenSpec.name}` : `히든 ${Math.floor(p.gauge)}%`) : `히든 스킬: 스킬 ${p.skills.filter(Boolean).length}/5`;
     const st = STAGES[g.stage - 1];
     $('#stage').textContent = g.lab ? '히든 스킬 실험실 · Esc 나가기' : g.endless ? `무한 모드 · ${clock(g.endless.t)} · ${st.name}${g.boss && !g.boss.dead ? ' · 보스' : ''}`
-      : `제${g.stage}장 ${st.name} · ${g.phase === 'wave1' || g.phase === 'wave2' ? `몰려온다 ${Math.ceil(Math.max(0, g.hordeT))}초` : { mid: '중간 보스', boss: '최종 보스', cleared: '정리', intro: '' }[g.phase] ?? ''}`;
+      : `제${g.depth}장 ${st.name} · ${g.phase === 'room' ? `${g.room?.type === 'trial' ? `시련 ${g.kills - g.room.kills0}/${g.room.goal} · ` : ''}${Math.ceil(Math.max(0, g.hordeT))}초` : { mid: '중간 보스', boss: '최종 보스', cleared: '정리', intro: '', shop: '상점' }[g.phase] ?? ''}${g.chapter ? ` · 시간의 문 ${g.chapter.timedOk ? clock(Math.max(0, g.chapter.limit - g.chapter.t)) : '닫힘'}` : ''}${g.relics?.size ? ` · 비급 ${g.relics.size}` : ''}`;
     $('#kills').textContent = g.lab ? '' : `+${g.sword.lv} ${FORMS[g.sword.form].name}${g.infuse ? `(${ELEMS[g.infuse.main].name})` : ''} · 검혼 ${F.souls} · 처치 ${g.kills}`;
     for (let i = 0; i < 5; i++) {
       const el = $('#slot' + i), s = p.skills[i], locked = i >= p.slots;

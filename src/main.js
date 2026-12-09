@@ -1,11 +1,11 @@
 // main.js — pixelcore 앱 하나, 장면 하나. 입력 → sim → 그리기.
 import { createApp, registerSynthAlias } from '../engine/pixelcore.js';
-import { createSim, W, H } from './sim.js?v=mxfkyc15';
-import { bakeStage, envFor, ambFor, rampForEnemy, drawPlayer, drawEnemy, drawProjs, drawFx, drawHidden, drawWorldText, drawWorldText2d, disintegrate } from './render.js?v=mxfkyc15';
-import { startFallback } from './fallback.js?v=mxfkyc15';
-import { ELEMS } from './data.js?v=mxfkyc15';
-import { createHud, loadDex } from './hud.js?v=mxfkyc15';
-import { loadForge, saveForge, checkUnlocks, swordOptions } from './forge.js?v=mxfkyc15';
+import { createSim, W, H, STAGES } from './sim.js?v=mxfmhiz4';
+import { bakeStage, envFor, ambFor, rampForEnemy, drawPlayer, drawEnemy, drawProjs, drawFx, drawHidden, drawWorldText, drawWorldText2d, disintegrate } from './render.js?v=mxfmhiz4';
+import { startFallback } from './fallback.js?v=mxfmhiz4';
+import { ELEMS } from './data.js?v=mxfmhiz4';
+import { createHud, loadDex } from './hud.js?v=mxfmhiz4';
+import { loadForge, saveForge, checkUnlocks, swordOptions } from './forge.js?v=mxfmhiz4';
 
 const KEYS = {
   ArrowLeft: ['left'], KeyA: ['left'], ArrowRight: ['right'], KeyD: ['right'], ArrowUp: ['up'], KeyW: ['up'], ArrowDown: ['down'], KeyS: ['down'],
@@ -35,6 +35,8 @@ function sound(name, d) {
 }
 
 const g = createSim({
+  wallet: () => forge.souls, // 상점은 대장간과 같은 검혼 주머니
+  spend(n) { forge.souls = Math.max(0, forge.souls - n); saveForge(forge); },
   dress(e) { e.ramp = e.tint != null ? ELEMS[e.tint].ramp : rampForEnemy(e); }, // 새 잡몹은 속성 색으로 물든다 (팔레트 안의 색)
   event(name, d) {
     sound(name, d); hud?.onEvent(name, d); if (name === 'kill') disintegrate(g, d);
@@ -57,6 +59,8 @@ const g = createSim({
   },
 });
 
+/** 갈림길에서만 가는 땅은 비슷한 땅의 그림을 빌린다 (STAGES[].look) */
+const lookOf = (stage) => STAGES[stage - 1]?.look ?? stage;
 function rebake(stage) {
   if (!app || bakedStage === stage) return;
   bakedStage = stage;
@@ -78,7 +82,7 @@ const scene = {
       dashPressed: I.pressed('dash'), hiddenPressed: I.pressed('hidden'), click: P?.pressed && aim ? aim : null,
       skill: [I.pressed('s1'), I.pressed('s2'), I.pressed('s3'), I.pressed('s4'), I.pressed('s5')], skillDown: [I.down('s1'), I.down('s2'), I.down('s3'), I.down('s4'), I.down('s5')],
     });
-    rebake(g.stage);
+    rebake(lookOf(g.stage));
     const s = g.shake; this.camera.shakeX = s > 0 ? Math.round((Math.random() - 0.5) * s) : 0; this.camera.shakeY = s > 0 ? Math.round((Math.random() - 0.5) * s) : 0;
   },
   render(r) {
@@ -113,7 +117,7 @@ try {
   console.warn('[one-sword] pixelcore renderer unavailable, using the Canvas 2D fallback:', err);
   try { app?.stop?.(); } catch { /* 이미 멈춤 */ }
   bakedStage = 0;
-  app = await startFallback({ scene, width: W, height: H, input: OPTS.input, audio: OPTS.audio, mood: () => ambFor(g.stage) });
+  app = await startFallback({ scene, width: W, height: H, input: OPTS.input, audio: OPTS.audio, mood: () => ambFor(lookOf(g.stage)) });
   document.body.classList.add('lite');
 }
 hud = createHud(g, {

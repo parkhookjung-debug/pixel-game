@@ -1,8 +1,8 @@
 // sim.js — 전투와 스테이지 진행. 그리기와 DOM은 모른다: render.js가 이 상태를 읽어 그리고, hud.js가 메뉴를 띄운다.
 // 1/60초 고정 틱으로만 움직인다 (pixelcore의 app 루프가 update(dt)를 부른다).
-import { elemBurst, hitSpark, stepParts } from './pfx.js?v=mxfkyc15';
-import { SKILLS, ELEMS, ARCHS, genHidden } from './data.js?v=mxfkyc15';
-import { swordStats } from './forge.js?v=mxfkyc15';
+import { elemBurst, hitSpark, stepParts } from './pfx.js?v=mxfmhiz4';
+import { SKILLS, ELEMS, ARCHS, RELICS, genHidden } from './data.js?v=mxfmhiz4';
+import { swordStats } from './forge.js?v=mxfmhiz4';
 
 export const W = 384, H = 216;
 export const ARENA = { x0: 12, y0: 22, x1: W - 12, y1: H - 10 };
@@ -17,9 +17,28 @@ export const STAGES = [
   { name: '설령', mid: '빙곰 장군', boss: '설령의 마녀', mobs: ['grunt', 'archer', 'caster', 'shield', 'shaman', 'nest'] },
   { name: '황도', mid: '근위대장 철벽', boss: '황도의 폭군', mobs: ['archer', 'brute', 'caster', 'shield', 'shaman', 'bloater', 'stalker'] },
   { name: '마왕성', mid: '사천왕 흑익', boss: '검마(劍魔)', mobs: ['brute', 'caster', 'shield', 'shaman', 'nest', 'bloater', 'stalker', 'bomber'] },
+  // 갈림길에서만 가는 땅 (데드셀처럼 더 위험한 대신 검혼 +50%·장 끝에 비급 하나 더). 그림은 비슷한 땅을 빌린다 (look)
+  { name: '폐광', mid: '광산 두목 쇠망치', boss: '광맥의 거신', mobs: ['grunt', 'bomber', 'bomber', 'brute', 'nest', 'shield'], look: 1, sig: [0, 0], danger: true },
+  { name: '독늪', mid: '늪지기 두꺼비', boss: '늪의 마녀', mobs: ['bloater', 'nest', 'shaman', 'stalker', 'archer', 'caster'], look: 2, sig: [4, 2], danger: true },
 ];
+/** 땅마다 바닥 기믹 (전투 방에서): 청죽림 죽창 · 설령 빙판(미끄러짐) · 황도 화살 함정 · 마왕성 용암 · 폐광 낙석(적도 맞는다) · 독늪 독 웅덩이 */
+const HAZARD = ['', 'bamboo', 'ice', 'arrows', 'lava', 'rocks', 'bog'];
+/** 갈림길: 각 장에서 고를 수 있는 땅 (1장 변방 마을, 5장 마왕성은 정해져 있다) */
+const ROUTE = { 2: [2, 6], 3: [3, 7], 4: [4] };
+/** 장 하나의 길: 첫 전투 방 → 문 고르기 둘 → 중간 보스 → 문 고르기 둘 → 최종 보스 */
+const PLAN = ['fight', 'pick', 'pick', 'mid', 'pick', 'pick', 'boss'];
+/** 문: 스컬처럼 문에 보상이 그려져 있고, 골라 들어간 방을 정리하면 그 보상을 받는다 */
+export const DOORS = {
+  skill: { name: '검술의 문', tag: '전투', desc: '방을 정리하면 스킬 보상', w: 3 },
+  souls: { name: '검혼의 문', tag: '전투', desc: '방을 정리하면 검혼 한 무더기', w: 3 },
+  relic: { name: '비급의 문', tag: '전투 · 정예 하나', desc: '방을 정리하면 비급 셋 중 하나', w: 1 },
+  cursed: { name: '저주의 문', tag: '전투 · 정예 가득', desc: '대부분 정예. 정리하면 비급 + 스킬 + 검혼 2배', w: 1 },
+  trial: { name: '시련의 문', tag: '전투 · 처치 목표', desc: '제한 시간 안에 목표만큼 베면 비급, 못 하면 검혼 조금', w: 1 },
+  shop: { name: '상점', tag: '싸움 없음', desc: '검혼으로 회복·비급·스킬을 산다', w: 1.5 },
+  rest: { name: '쉼터', tag: '싸움 없음', desc: '체력 40% 회복', w: 1 },
+};
 /** 슬롯 해금 시점: 시작 1칸, 1장 중간보스 2칸, 1장 최종보스 3칸, 2장 중간보스 4칸, 2장 최종보스 5칸 */
-const UNLOCK = { '1-mid': 2, '1-boss': 3, '2-mid': 4, '2-boss': 5 };
+const UNLOCK = { '1-mid': 2, '1-boss': 3, '2-mid': 4, '2-boss': 5 }; // 키는 몇 번째 장(깊이)
 
 // ---- 적의 행동: 계획(plan)은 단계(step)의 줄. 패링당하면 줄 전체가 끊긴다 ----------------------------------------
 const S = {
@@ -152,7 +171,7 @@ const SIG = {
 function bossThink(e, g, which) {
   if (!e.enraged && e.hp < e.maxHp / 2) { e.enraged = true; e.plan.push(S.roar()); return true; }
   if (which === 'lord' && !e.last && e.hp < e.maxHp / 4) { e.last = true; e.plan.push(S.lastStand()); return true; }
-  if (Math.random() < (e.enraged ? 0.6 : 0.42)) { SIG[which][(e.stage - 1) % 5](e, e.dmg, e.enraged ? 0.78 : 1); return true; }
+  if (Math.random() < (e.enraged ? 0.6 : 0.42)) { const L = STAGES[e.stage - 1], k = L?.sig ? L.sig[which === 'mid' ? 0 : 1] : (e.stage - 1) % 5; SIG[which][k](e, e.dmg, e.enraged ? 0.78 : 1); return true; }
   return false;
 }
 function aim(e, g, k = 1) { const p = g.player, a = Math.atan2(p.y - e.y, p.x - e.x); let d = a - e.face; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; e.face += d * k; }
@@ -217,7 +236,7 @@ export class Enemy {
     this.id = UID++; this.type = type; this.x = x; this.y = y; this.r = T.r;
     this.maxHp = this.hp = Math.round(T.hp * (1 + 0.55 * s) * (o.hpMul ?? 1));
     this.spd = T.spd * (1 + 0.06 * s); this.dmg = Math.round(T.dmg * (1 + 0.18 * s));
-    this.boss = T.boss ?? 0; this.name = o.name ?? ''; this.stage = stage;
+    this.boss = T.boss ?? 0; this.name = o.name ?? ''; this.stage = o.land ?? stage; // stage = 땅 (고유 기술·색), 세기는 깊이(생성자 인자)로
     this.plan = []; this.step = null; this.stepT = 0; this.tele = 0; this.teleMax = 1;
     this.stagger = 0; this.groggy = 0; this.posture = 0; this.stun = 0; this.slow = 0;
     this.burn = 0; this.burnDps = 0; this.poison = 0; this.poisonT = 0; this.dotAcc = 0;
@@ -303,14 +322,18 @@ export function createSim(hooks = {}) {
       if (Math.random() < 0.7) g.parts.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: 0.25, max: 0.25, c: 0x9ab4ff, s: 2 });
     } else {
       const sp = 96 * (p.recoil > 0 ? 0.35 : 1) * (p.swingT > 0 ? 0.7 : 1) * (p.spinning ? 0.6 : p.charging || p.aiming ? 0.75 : 1);
-      p.x += mx * sp * dt; p.y += my * sp * dt; p.moving = l > 0; if (l) p.walk += dt * 10;
+      if (g.chapter && HAZARD[g.stage - 1] === 'ice') { // 설령의 빙판: 미끄러진다 (천천히 붙고 천천히 멈춘다)
+        const k = Math.min(1, dt * 3.2); p.vx += (mx * sp * 1.1 - p.vx) * k; p.vy += (my * sp * 1.1 - p.vy) * k; p.x += p.vx * dt; p.y += p.vy * dt;
+      } else { p.vx = mx * sp; p.vy = my * sp; p.x += mx * sp * dt; p.y += my * sp * dt; }
+      p.moving = l > 0; if (l) p.walk += dt * 10;
     }
     p.x = clamp(p.x, ARENA.x0 + p.r, ARENA.x1 - p.r); p.y = clamp(p.y, ARENA.y0 + p.r, ARENA.y1 - p.r);
     if (I.dashPressed && p.dashCd <= 0 && p.dashT <= 0) {
-      p.dashT = 0.13; p.dashCd = 0.55; p.invuln = Math.max(p.invuln, 0.2); p.dashAng = l ? Math.atan2(my, mx) : p.face; g.emit('dash');
+      p.dashT = 0.13; p.dashCd = 0.55 * (has('wind') ? 0.7 : 1); p.invuln = Math.max(p.invuln, 0.2); p.dashAng = l ? Math.atan2(my, mx) : p.face; g.emit('dash');
+      if (has('blink')) { g.fx.push({ kind: 'counter', x: p.x, y: p.y, t: 0, life: 0.25, form: g.sword.form }); for (const e of g.enemies) if (!e.dead && hyp(e.x - p.x, e.y - p.y) < 30 + e.r) g.hitEnemy(e, 12, {}); }
     }
     // 평타: 누를 때마다 패링 창(0.14초)이 열린다. 꾹 누르면 연타는 계속되지만 패링 창은 새로 누를 때만.
-    if (I.attackPressed) { if (g.t - p.lastWin >= 0.26) { p.parryWin = p.parryMax = g.sword.parryWin; p.lastWin = g.t; } p.queued = true; }
+    if (I.attackPressed) { if (g.t - p.lastWin >= 0.26) { p.parryWin = p.parryMax = g.sword.parryWin * (has('mirror') ? 1.4 : 1); p.lastWin = g.t; } p.queued = true; }
     if (I.attackHeld) p.queued = true;
     if (p.swingT <= 0 && p.queued && p.recoil <= 0 && p.dashT <= 0) startSwing(p);
     if (p.swingT > 0) { p.swingT -= dt; swingHits(p); }
@@ -319,7 +342,7 @@ export function createSim(hooks = {}) {
     if (I.hiddenPressed) castHidden();
   }
   function startSwing(p) {
-    const spd = 1 + Math.min(p.combo, g.sword.speedCap) / 300 + (p.buffT > 0 ? 0.6 : 0);
+    const spd = (1 + Math.min(p.combo, g.sword.speedCap) / 300 + (p.buffT > 0 ? 0.6 : 0)) * (has('swift') ? 1.15 : 1);
     p.swingDur = 0.17 / spd; p.swingT = p.swingDur; p.swingIdx++; p.swingAng = p.face; p.swingHit = new Set(); p.queued = false;
     const sw = g.sword;
     p.thrust = p.swingIdx % 4 === 0; p.swingArc = p.thrust ? 0.45 : 1.25; p.swingReach = (p.thrust ? 36 : 26) + sw.reach * (p.thrust ? 1.3 : 1);
@@ -339,7 +362,7 @@ export function createSim(hooks = {}) {
       if (d > e.r + 4 && angDiff(p.swingAng, Math.atan2(e.y - p.y, e.x - p.x)) > p.swingArc) continue;
       p.swingHit.add(e);
       const sw = g.sword, crit = sw.crit > 0 && Math.random() < sw.crit;
-      const dmg = 7 * sw.dmg * (1 + Math.min(p.combo, sw.comboCap) / 150) * (p.buffT > 0 ? 1.5 : 1) * (p.thrust ? 1.8 : 1) * (crit ? 2 : 1) * (sw.berserk && p.hp < p.maxHp * 0.3 ? 2 : 1) * (p.wardT > 0 ? 1.3 : 1);
+      const dmg = 7 * sw.dmg * (1 + Math.min(p.combo, sw.comboCap) / (has('chain') ? 100 : 150)) * (p.buffT > 0 ? 1.5 : 1) * (p.thrust ? 1.8 : 1) * (crit ? 2 : 1) * (sw.berserk && p.hp < p.maxHp * 0.3 ? 2 : 1) * (p.wardT > 0 ? 1.3 : 1);
       const a = Math.atan2(e.y - p.y, e.x - p.x);
       g.hitEnemy(e, dmg, { kx: Math.cos(a) * (p.thrust ? 120 : 50), ky: Math.sin(a) * (p.thrust ? 120 : 50), melee: true, crit });
       // 용린검(+12): 근처 다른 적에게 검영이 이어 벤다
@@ -363,7 +386,7 @@ export function createSim(hooks = {}) {
       p.combo++; p.comboT = 1.6; p.maxCombo = Math.max(p.maxCombo, p.combo); gain(0.6);
     }
   }
-  const gain = (n) => { const p = P(); if (p.skills.every(Boolean)) p.gauge = Math.min(100, p.gauge + n * g.sword.gaugeMul); };
+  const gain = (n) => { const p = P(); if (p.skills.every(Boolean)) p.gauge = Math.min(100, p.gauge + n * g.sword.gaugeMul * (has('soul') ? 1.3 : 1)); };
 
   // ---- 피격·패링·반사 ------------------------------------------------------------------------------------------
   g.canParry = (sx, sy) => {
@@ -403,6 +426,8 @@ export function createSim(hooks = {}) {
   function hurt(dmg) {
     const p = P(); if (g.hidden || p.invuln > 0) return;
     if (g.sword.ruin) dmg *= 1.15;
+    if (has('diamond')) dmg *= 0.88;
+    if (has('thorn')) for (const e of g.enemies) if (!e.dead && hyp(e.x - p.x, e.y - p.y) < 34 + e.r) g.hitEnemy(e, 20, { kx: (e.x - p.x) * 4, ky: (e.y - p.y) * 4 });
     p.hp -= dmg; p.invuln = 0.6; p.hurtT = 0.2; p.combo = 0; g.shake = Math.max(g.shake, 4); g.hitstop = Math.max(g.hitstop, 0.05);
     g.floatText(p.x, p.y - 14, `-${Math.round(dmg)}`, 0xff5060, 0.7); g.burst(p.x, p.y, 0xff3048, 10, 90); g.emit('hurt');
     if (g.lab) p.hp = Math.max(p.hp, 30);
@@ -440,7 +465,7 @@ export function createSim(hooks = {}) {
           // 튕겨내기: 원거리 공격은 되돌려 보내지만 내 평타(연타)는 끊긴다 (검막 중에는 안 끊김)
           let tgt = b.owner && !b.owner.dead ? b.owner : nearest(b.x, b.y);
           const sp = hyp(b.vx, b.vy) * 1.7, a = tgt ? Math.atan2(tgt.y - b.y, tgt.x - b.x) : Math.atan2(-b.vy, -b.vx);
-          b.vx = Math.cos(a) * sp; b.vy = Math.sin(a) * sp; b.hostile = false; b.dmg = b.dmg * 3 + 10; b.reflected = true; b.life = 2; b.hit = new Set();
+          b.vx = Math.cos(a) * sp; b.vy = Math.sin(a) * sp; b.hostile = false; b.dmg = (b.dmg * 3 + 10) * (has('rebound') ? 2 : 1); b.reflected = true; b.life = 2; b.hit = new Set();
           g.burst(b.x, b.y, 0x9ae6ff, 8, 110); g.fx.push({ kind: 'deflect', x: b.x, y: b.y, t: 0, life: 0.25 });
           gain(6); g.emit('deflect'); if (p.shieldT > 0) p.shieldN = (p.shieldN ?? 0) + 1;
           if (p.shieldT <= 0 && !g._brokeThisTick) {
@@ -479,6 +504,7 @@ export function createSim(hooks = {}) {
     if (e.dead) return;
     let m = 1; if (e.groggy > 0) m *= 2; if (o.elem === 7 && e.boss) m *= 1.4;
     const T = ETYPES[e.type], p0 = g.player;
+    if (has('fury') && p0.hp < p0.maxHp * 0.4) m *= 1.3; if (has('focus') && e.boss) m *= 1.15;
     // 방패병: 정면에서 오는 평타는 막힌다 (휘청이거나 기절했으면 못 막는다)
     if (T.guard && o.melee && e.stagger <= 0 && e.stun <= 0 && angDiff(e.face, Math.atan2(p0.y - e.y, p0.x - e.x)) < T.guard) {
       m *= 0.15; if (g.t - (e.blockT ?? -9) > 0.3) { e.blockT = g.t; g.floatText(e.x, e.y - e.r - 10, 'BLOCK', 0xc0c8d8, 0.5); g.burst(e.x, e.y - 4, 0xffffff, 5, 80); g.emit('deflect'); }
@@ -527,7 +553,8 @@ export function createSim(hooks = {}) {
     if (T.onDeath === 'ring' || e.elite === 'volatile') { const n = e.elite === 'volatile' ? 10 : 8; for (let i = 0; i < n; i++) g.bullet(e, (i / n) * TAU + e.t, 70, e.dmg * 0.6, 'orb'); }
     if (e.elite === 'volatile') g.hazard({ shape: 'circle', x: e.x, y: e.y, rad: 30, warn: 0.5, life: 0.75, dmg: e.dmg * 1.3, ramp: e.ramp });
     if (e.type === 'bomber' && !e.fuse) g.hazard({ shape: 'circle', x: e.x, y: e.y, rad: 18, warn: 0.35, life: 0.6, dmg: e.dmg * 0.6, foes: e.dmg * 1.5, ramp: e.ramp });
-    if (e.elite) { gain(8); g.emit('eliteKill', e); } g.burst(e.x, e.y, e.ramp ? e.ramp[3] : 0xffffff, e.boss ? 40 : 14, e.boss ? 160 : 100);
+    if (e.elite) { gain(8); g.emit('eliteKill', e); if (has('harvest')) { healP(10); gain(10); } }
+    if (has('leech') && !e.selfKill) healP(e.type === 'swarm' ? 0.3 : 1); g.burst(e.x, e.y, e.ramp ? e.ramp[3] : 0xffffff, e.boss ? 40 : 14, e.boss ? 160 : 100);
     gain(e.boss ? 25 : 2); g.emit('kill', e);
     // 악검 멸천: 쓰러진 적이 검은 불꽃으로 터진다
     if (g.sword.ruin && !e.type.startsWith('dummy')) {
@@ -542,7 +569,7 @@ export function createSim(hooks = {}) {
     const k = Math.min(n, 8);
     for (let i = 0; i < k; i++) { const a = Math.random() * TAU, v = 40 + Math.random() * 50; g.souls.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, t: 0, n: Math.floor(n / k) + (i < n % k ? 1 : 0) }); }
   }
-  g.addSouls = (n) => { g.runSouls += n; g.emit('soul', n); };
+  g.addSouls = (n) => { if (has('greed')) n = Math.round(n * 1.4); g.runSouls += n; g.emit('soul', n); };
   function updateSouls(dt) {
     const p = P();
     for (const s of g.souls) {
@@ -684,7 +711,7 @@ export function createSim(hooks = {}) {
   /** 마우스가 가리키는 자리 (플레이어에서 max 안쪽으로), 마우스가 없으면 바라보는 쪽 def 거리 */
   const aimPt = (max, def) => { const p = P(); if (p.aim) { const dx = p.aim[0] - p.x, dy = p.aim[1] - p.y, d = hyp(dx, dy) || 1, k = Math.min(1, max / d); return [p.x + dx * k, p.y + dy * k]; } return [p.x + Math.cos(p.face) * def, p.y + Math.sin(p.face) * def]; };
   const byAim = (list) => { const [ax, ay] = aimPt(400, 60); return list.sort((u, v) => hyp(u.x - ax, u.y - ay) - hyp(v.x - ax, v.y - ay)); };
-  const mulOf = (sk) => (EK(sk.elem) === 'blood' ? 1.4 : 1) * (g.sword.elemSword === sk.elem ? 1.3 : 1);
+  const mulOf = (sk) => (EK(sk.elem) === 'blood' ? 1.4 : 1) * (g.sword.elemSword === sk.elem ? 1.3 : 1) * (has('scroll') ? 1.2 : 1);
   function dash(sk, mul = 1) {
     const p = P(), el = sk.elem, m = mulOf(sk) * mul, rm = EK(el) === 'wind' ? 1.3 : 1, a0 = p.face;
     const x0 = p.x, y0 = p.y, L = 80 * rm;
@@ -708,7 +735,7 @@ export function createSim(hooks = {}) {
   function castSkill(i, o) {
     const p = P(), sk = p.skills[i], st = (p.sk[i] ??= {});
     if (!sk || p.cds[i] > 0 || g.hidden) return;
-    p.cds[i] = sk.cd;
+    p.cds[i] = sk.cd * (has('wheel') ? 0.85 : 1); if (has('echo') && Math.random() < 0.15) { p.cds[i] = 0; g.floatText(p.x, p.y - 20, 'ECHO', 0xa6b2ff, 0.5); }
     doSkill(sk, st, o);
   }
   /** 스킬 하나를 실제로 펼친다. 슬롯 없이도 부를 수 있다 (히든 스킬의 여운: o.free 체력 소모 없음, o.mul 피해 배율, o.auto 입력 없이 끝까지) */
@@ -866,6 +893,9 @@ export function createSim(hooks = {}) {
             else if (p.invuln <= 0 && p.dashT <= 0 && !g.hidden) { f.hit = true; hurt(f.dmg); }
           }
         }
+      } else if (f.kind === 'bog') {
+        // 독늪 웅덩이: 안에 서 있으면 0.6초마다 피해 (적은 멀쩡하다)
+        if (f.t >= f.next) { f.next += 0.6; if (hyp(p.x - f.x, (p.y - f.y) * 1.6) < f.rad && p.invuln <= 0 && p.dashT <= 0 && !g.hidden) hurt(f.dmg); }
       } else if (f.kind === 'arena') {
         // 최후의 결전: 결계가 6초에 걸쳐 좁아진다. 밖(타원 바깥)에 서 있으면 0.5초마다 피해
         f.rad = f.r0 + (f.r1 - f.r0) * Math.min(1, f.t / 6);
@@ -933,19 +963,19 @@ export function createSim(hooks = {}) {
     x = clamp(x, ARENA.x0 + 10, ARENA.x1 - 10); y = clamp(y, ARENA.y0 + 10, ARENA.y1 - 10);
     if (!o.quiet) g.fx.push({ kind: 'spawn', x, y, t: 0, life: 0.55, big: !!ETYPES[type].boss });
     g.pendingSpawns = (g.pendingSpawns ?? 0) + 1;
-    g.after(0.5, () => { g.pendingSpawns--; const e = new Enemy(type, x, y, g.endless ? Math.min(5, 1 + Math.floor(g.endless.t / 90)) : g.stage, o); hooks.dress?.(e); g.enemies.push(e); if (e.boss) g.boss = e; tagEnemy(e); });
+    g.after(0.5, () => { g.pendingSpawns--; const e = new Enemy(type, x, y, g.endless ? Math.min(5, 1 + Math.floor(g.endless.t / 90)) : g.depth, { land: g.stage, ...o }); hooks.dress?.(e); g.enemies.push(e); if (e.boss) g.boss = e; tagEnemy(e); });
   };
   /** 바로 나타나기 (보스가 부르는 호위 등) */
   g.spawnNow = (type, x, y, o = {}) => {
     x = clamp(x, ARENA.x0 + 10, ARENA.x1 - 10); y = clamp(y, ARENA.y0 + 10, ARENA.y1 - 10);
-    const e = new Enemy(type, x, y, g.stage, o); hooks.dress?.(e); g.enemies.push(e); g.fx.push({ kind: 'spawn', x, y, t: 0, life: 0.4, big: false });
+    const e = new Enemy(type, x, y, g.depth, { land: g.stage, ...o }); hooks.dress?.(e); g.enemies.push(e); g.fx.push({ kind: 'spawn', x, y, t: 0, life: 0.4, big: false });
     tagEnemy(e);
     return e;
   };
   /** 그림이 따라붙어야 하는 적 (정예 기운·방패·폭탄 심지): gamefx.js가 owner를 읽어 그린다 */
   const tagEnemy = (e) => { if (e.elite || ETYPES[e.type].guard || e.type === 'bomber' || e.type === 'stalker') g.fx.push({ kind: 'etag', owner: e, x: e.x, y: e.y, t: 0, life: 9999 }); };
   /** 정예 확률: 이야기 모드 2장부터 조금씩, 무한 모드는 시간이 갈수록 (최대 45%) */
-  const eliteChance = () => g.endless ? Math.min(0.45, 0.08 + (g.endless.t / 60) * 0.05) : g.stage >= 2 ? 0.04 + 0.025 * g.stage : 0;
+  const eliteChance = () => g.endless ? Math.min(0.45, 0.08 + (g.endless.t / 60) * 0.05) : g.room?.type === 'cursed' ? 0.7 : g.depth >= 2 ? 0.04 + 0.025 * g.depth : 0;
   const randElite = () => ELITE_KEYS[Math.floor(Math.random() * ELITE_KEYS.length)];
   function edgePoint() {
     const side = Math.floor(Math.random() * 4), A = ARENA;
@@ -954,17 +984,128 @@ export function createSim(hooks = {}) {
     if (side === 2) return [A.x0 + 12, R(A.y0 + 20, A.y1 - 20)];
     return [A.x1 - 12, R(A.y0 + 20, A.y1 - 20)];
   }
-  /** 몰려오는 시간(초): 1구간 / 2구간 */
-  const hordeLen = (ph) => (ph === 'wave1' ? 25 : 30) + g.stage * 4;
+  // ---- 이야기 모드의 길 (스컬·데드셀처럼): 장마다 방을 지나며 문을 고르고, 장 사이에는 갈림길 ------------------------------
+  const land = () => STAGES[g.stage - 1];
+  /** 장 시작: 깊이 d의 땅 L. 시간의 문(데드셀): 이 시간 안에 최종 보스를 쓰러뜨리면 비급 하나 */
+  function startChapter(d, L) {
+    g.depth = d; g.stage = L; g.visited = [...(g.visited ?? []), L];
+    g.chapter = { i: -1, t: 0, limit: 105 + 10 * d, timedOk: true };
+    g.emit('stage', L); g.phase = 'intro';
+    g.after(2.2, () => { g.emit('banner', { title: '시간의 문', sub: `${clockStr(g.chapter.limit)} 안에 ${land().boss}을(를) 쓰러뜨리면 비급` }); nextNode(); });
+  }
+  const clockStr = (t) => `${Math.floor(t / 60)}분 ${String(Math.floor(t % 60)).padStart(2, '0')}초`;
+  g.clockStr = clockStr;
+  function nextNode() {
+    const C = g.chapter; C.i++;
+    const node = PLAN[C.i];
+    if (node === 'fight') startRoom('normal');
+    else if (node === 'pick') doorChoice();
+    else startPhase(node);
+  }
+  /** 문 고르기: 서로 다른 문 2~3개 (가중치 무작위). 1장 첫 고르기에는 상점·저주가 안 나온다 */
+  function doorChoice() {
+    const keys = Object.keys(DOORS).filter((k) => !(g.depth === 1 && g.chapter.i <= 1 && (k === 'shop' || k === 'cursed')));
+    const n = Math.random() < 0.5 ? 3 : 2, pick = [];
+    while (pick.length < n) {
+      let r = Math.random() * keys.reduce((a, k) => a + (pick.includes(k) ? 0 : DOORS[k].w), 0);
+      for (const k of keys) { if (pick.includes(k)) continue; r -= DOORS[k].w; if (r <= 0) { pick.push(k); break; } }
+    }
+    choice('door', { title: '문을 고른다', sub: `${g.depth}장 · ${land().name} — 들어간 방을 정리하면 문에 그려진 보상`, options: pick.map((k) => ({ key: k, name: DOORS[k].name, tag: DOORS[k].tag, desc: DOORS[k].desc })) },
+      (o) => startRoom(o.key));
+  }
+  /** 방 하나 (전투 방은 정해진 시간을 버티면 정리, 남은 적은 흩어진다) */
+  function startRoom(type) {
+    if (type === 'rest') { const p = P(); healP(p.maxHp * 0.4); g.emit('banner', { title: '쉼터', sub: '체력 40% 회복' }); g.after(1.2, nextNode); return; }
+    if (type === 'shop') { shop(); return; }
+    const len = 13 + 2 * g.depth + (type === 'cursed' ? 4 : 0);
+    g.room = { type, kills0: g.kills, goal: type === 'trial' ? 22 + 6 * g.depth : 0, hz: 1.5 };
+    g.phase = 'room'; g.hordeT = g.hordeMax = len; g.spawnT = 0.3;
+    const D = DOORS[type] ?? { name: '몰려온다!' };
+    g.emit('banner', { title: type === 'normal' ? '몰려온다!' : D.name, sub: type === 'trial' ? `${len}초 안에 ${g.room.goal}마리를 베어라` : `${len}초 동안 버텨라` });
+    if (type === 'relic') g.after(2, () => { const [x, y] = edgePoint(); g.spawnAt(land().mobs[Math.floor(Math.random() * land().mobs.length)], x, y, { elite: randElite() }); });
+  }
+  function endRoom() {
+    const R0 = g.room, p = P(); g.room = null; g.phase = 'cleared';
+    for (const e of g.enemies) if (!e.dead) { e.dead = true; g.burst(e.x, e.y, 0xffffff, 6); }
+    for (const s of g.souls) g.addSouls(s.n); g.souls = [];
+    const soulsN = Math.round(12 * g.depth * (land().danger ? 1.5 : 1));
+    const go = () => g.after(0.6, nextNode);
+    switch (R0.type) {
+      case 'skill': g.after(0.8, () => offer(go)); break;
+      case 'souls': g.addSouls(soulsN); g.emit('banner', { title: `검혼 +${soulsN}`, sub: '검혼의 문' }); go(); break;
+      case 'relic': g.after(0.8, () => relicChoice(go)); break;
+      case 'cursed': g.addSouls(soulsN * 2); g.after(0.8, () => relicChoice(() => offer(go))); break;
+      case 'trial': { const n = g.kills - R0.kills0;
+        if (n >= R0.goal) { g.emit('banner', { title: '시련 성공', sub: `${n} / ${R0.goal}` }); g.after(0.8, () => relicChoice(go)); }
+        else { g.addSouls(Math.round(soulsN / 2)); g.emit('banner', { title: '시련 실패', sub: `${n} / ${R0.goal} — 검혼만 조금` }); go(); }
+        break; }
+      default: go();
+    }
+  }
+  // ---- 비급 ----
+  const has = (k) => g.relics?.has(k);
+  g.hasRelic = has;
+  function relicPool(n) { const pool = RELICS.filter((r) => !g.relics.has(r.key)); const out = []; while (out.length < Math.min(n, pool.length)) { const r = pool[Math.floor(Math.random() * pool.length)]; if (!out.includes(r)) out.push(r); } return out; }
+  function takeRelic(r) { g.relics.add(r.key); if (r.key === 'iron') { const p = P(); p.maxHp += 25; healP(25); } g.emit('relic', r); }
+  function relicChoice(then, title = '비급') {
+    const list = relicPool(3); if (!list.length) { then(); return; }
+    choice('relic', { title, sub: '한 판 동안 가는 수련서 하나를 고른다', options: list.map((r) => ({ key: r.key, name: r.name, tag: '비급', desc: r.desc })) }, (o) => { takeRelic(RELICS.find((r) => r.key === o.key)); then(); });
+  }
+  // ---- 상점: 모아 둔 검혼으로 산다 (대장간에 쓸 검혼과 같은 주머니) ----
+  function shop() {
+    const d = g.depth, stock = { heal: true, relic: relicPool(1)[0], skill: true };
+    const wallet = () => hooks.wallet?.() ?? g.runSouls;
+    const open = () => {
+      const p = P(), w = wallet(), items = [];
+      if (stock.heal) items.push({ key: 'heal', name: '보신탕약', tag: `검혼 ${15 * d}`, desc: '체력 50% 회복', cost: 15 * d });
+      if (stock.relic) items.push({ key: 'relic', name: stock.relic.name, tag: `검혼 ${35 * d}`, desc: `비급: ${stock.relic.desc}`, cost: 35 * d });
+      if (stock.skill) items.push({ key: 'skill', name: '검보(劍譜)', tag: `검혼 ${25 * d}`, desc: '스킬 셋 중 하나를 고른다', cost: 25 * d });
+      for (const it of items) it.disabled = it.cost > w;
+      items.push({ key: 'leave', name: '나가기', tag: `가진 검혼 ${w}`, desc: '다음 문으로' });
+      choice('shop', { title: '상점', sub: `${g.depth}장 · ${land().name} — 대장간 검혼과 같은 주머니에서 나간다`, options: items }, (o) => {
+        if (o.key === 'leave') { g.after(0.3, nextNode); return; }
+        if (o.disabled) { open(); return; }
+        hooks.spend?.(o.cost); g.emit('spend', o.cost);
+        if (o.key === 'heal') { stock.heal = false; healP(p.maxHp * 0.5); open(); }
+        else if (o.key === 'relic') { takeRelic(stock.relic); stock.relic = null; open(); }
+        else { stock.skill = false; offer(open); }
+      });
+    };
+    g.phase = 'shop'; g.emit('banner', { title: '상점', sub: '싸움 없음' }); g.after(0.6, open);
+  }
+  /** 갈림길: 다음 장의 땅을 고른다 */
+  function landChoice(then) {
+    const d = g.depth + 1; let opts = ROUTE[d];
+    if (!opts) { then(5); return; }
+    if (d === 4) { const rest = [2, 3, 6, 7].filter((x) => !g.visited.includes(x)); opts = [4, rest[Math.floor(Math.random() * rest.length)]].filter((x) => x && !g.visited.includes(x)); }
+    opts = opts.filter((x) => !g.visited.includes(x)); if (opts.length < 2) { then(opts[0] ?? 4); return; }
+    choice('land', { title: '갈림길', sub: `${d}장으로 — 어느 땅으로 갈까`, options: opts.map((L) => { const S0 = STAGES[L - 1]; return { key: L, name: S0.name, tag: S0.danger ? '위험 ★★ · 검혼 +50% · 장 끝에 비급' : '위험 ★', desc: `${S0.mid} · ${S0.boss} / 바닥: ${HAZARD_DESC[HAZARD[L - 1]] || '없음'}` }; }) },
+      (o) => then(o.key));
+  }
+  const HAZARD_DESC = { bamboo: '죽창이 솟는다', ice: '빙판에 미끄러진다', arrows: '벽에서 화살 함정', lava: '용암이 터진다', rocks: '낙석 (적도 맞는다)', bog: '독 웅덩이가 생긴다' };
+  /** 고르기 화면 공통: hud가 g.pickChoice(i)로 답한다 */
+  function choice(kind, data, then) { g.state = 'pick'; g.choiceThen = (i) => then(data.options[i]); g.emit('choice', { kind, ...data }); }
+  g.pickChoice = (i) => { const t = g.choiceThen; g.choiceThen = null; g.state = 'play'; t?.(i); };
+  // ---- 땅의 바닥 기믹 (전투 방에서만) ----
+  function landHazard(dt) {
+    const key = HAZARD[g.stage - 1]; if (!key || key === 'ice' || !g.room) return;
+    g.room.hz -= dt; if (g.room.hz > 0) return;
+    const p = P(), d = g.depth, dmg = 6 + 2 * d, red = [0x3a0610, 0x8c1024, 0xe62a44, 0xff8a98, 0xffe0e4];
+    if (key === 'bamboo') { g.room.hz = 3; for (let i = 0; i < 2; i++) g.hazard({ shape: 'circle', x: p.x + (i ? R(-40, 40) : 0), y: p.y + (i ? R(-26, 26) : 0), rad: 12, warn: 0.8, life: 1.05, dmg, ramp: ELEMS[3].ramp }); }
+    else if (key === 'arrows') { g.room.hz = 4; const left = Math.random() < 0.5; g.hazard({ shape: 'line', x: left ? ARENA.x0 : ARENA.x1, y: p.y + 6, a: left ? 0 : Math.PI, len: ARENA.x1 - ARENA.x0, w: 3, warn: 0.9, life: 1.1, dmg, ramp: red }); }
+    else if (key === 'lava') { g.room.hz = 2.5; g.hazard({ shape: 'circle', x: R(ARENA.x0 + 20, ARENA.x1 - 20), y: R(ARENA.y0 + 20, ARENA.y1 - 20), rad: 22, warn: 1.0, life: 1.25, dmg: dmg * 1.3, ramp: ELEMS[0].ramp }); g.hazard({ shape: 'circle', x: p.x, y: p.y, rad: 16, warn: 1.1, life: 1.35, dmg, ramp: ELEMS[0].ramp }); }
+    else if (key === 'rocks') { g.room.hz = 2.2; for (let i = 0; i < 3; i++) g.hazard({ shape: 'circle', x: i ? R(ARENA.x0 + 20, ARENA.x1 - 20) : p.x, y: i ? R(ARENA.y0 + 20, ARENA.y1 - 20) : p.y, rad: 14, warn: 1.0, life: 1.25, dmg, foes: 30, ramp: ELEMS[4].ramp }); }
+    else if (key === 'bog') { g.room.hz = 3.5; g.fx.push({ kind: 'bog', x: R(ARENA.x0 + 30, ARENA.x1 - 30), y: R(ARENA.y0 + 24, ARENA.y1 - 20), rad: 22, t: 0, life: 7, next: 0.6, dmg: dmg * 0.5, elem: 5 }); }
+  }
+  g.landHazard = landHazard;
   function startPhase(ph) {
     g.phase = ph; const st = STAGES[g.stage - 1];
-    if (ph === 'wave1' || ph === 'wave2') { g.evDone = false; g.hordeT = g.hordeMax = hordeLen(ph); g.spawnT = 0.3; g.emit('banner', { title: ph === 'wave1' ? '몰려온다!' : '다시 몰려온다!', sub: `${g.hordeT}초 동안 버텨라` }); }
     if (ph === 'mid') { g.emit('banner', { title: '중간 보스', sub: st.mid, boss: true }); g.after(1.0, () => g.spawnAt('mid', W / 2, ARENA.y0 + 40, { name: st.mid, hpMul: 1 })); }
-    if (ph === 'boss') { g.emit('banner', { title: '최종 보스', sub: st.boss, boss: true }); g.after(1.0, () => g.spawnAt('lord', W / 2, ARENA.y0 + 40, { name: st.boss, hpMul: g.stage === 5 ? 1.4 : 1 })); }
+    if (ph === 'boss') { g.emit('banner', { title: '최종 보스', sub: st.boss, boss: true }); g.after(1.0, () => g.spawnAt('lord', W / 2, ARENA.y0 + 40, { name: st.boss, hpMul: g.depth === 5 ? 1.4 : 1 })); }
   }
   /** 무리 하나: 한쪽 가장자리에서 떼거리 졸개 여럿 + 가끔 그 장의 일반 적 */
   function spawnGroup(k, hpMul = 1, dmgMul = 1) {
-    const st = STAGES[(g.stage - 1) % STAGES.length], [x, y] = edgePoint(), n = 2 + Math.floor(Math.random() * (2 + g.stage * 0.6 + k));
+    const st = STAGES[(g.stage - 1) % STAGES.length], [x, y] = edgePoint(), n = 2 + Math.floor(Math.random() * (2 + g.depth * 0.6 + k));
     for (let i = 0; i < n; i++) g.spawnAt('swarm', x + R(-14, 14), y + R(-14, 14), { hpMul, dmgMul, quiet: i > 0 });
     if (Math.random() < 0.3 + 0.1 * k) { const [x2, y2] = edgePoint(); g.spawnAt(st.mobs[Math.floor(Math.random() * st.mobs.length)], x2, y2, { hpMul, dmgMul, elite: Math.random() < eliteChance() ? randElite() : null }); }
   }
@@ -972,7 +1113,7 @@ export function createSim(hooks = {}) {
   const EVENTS = {
     ring: { title: '포위당했다!', sub: '사방에서 좁혀 온다 — 한쪽을 뚫어라', run(k) { const p = P(), n = 14 + Math.round(k * 4); for (let i = 0; i < n; i++) { const a = (i / n) * TAU; g.spawnAt('swarm', p.x + Math.cos(a) * 120, p.y + Math.sin(a) * 75, { quiet: i > 0, hpMul: k }); } } },
     stampede: { title: '추격귀 떼!', sub: '점점 빨라진다 — 옆으로 비켜라', run(k) { const left = Math.random() < 0.5, n = 8 + Math.round(k * 2); for (let i = 0; i < n; i++) g.spawnAt('stalker', left ? ARENA.x0 + 12 : ARENA.x1 - 12, ARENA.y0 + 16 + (i / (n - 1)) * (ARENA.y1 - ARENA.y0 - 32), { quiet: i > 0, hpMul: k }); } },
-    elites: { title: '정예 무리', sub: '금빛 기운의 적 셋 — 쓰러뜨리면 검혼 5배', run(k) { const st = STAGES[(g.stage - 1) % 5]; for (let i = 0; i < 3; i++) { const [x, y] = edgePoint(); g.spawnAt(st.mobs[Math.floor(Math.random() * st.mobs.length)], x, y, { hpMul: k, elite: randElite() }); } } },
+    elites: { title: '정예 무리', sub: '금빛 기운의 적 셋 — 쓰러뜨리면 검혼 5배', run(k) { const st = STAGES[(g.stage - 1) % STAGES.length]; for (let i = 0; i < 3; i++) { const [x, y] = edgePoint(); g.spawnAt(st.mobs[Math.floor(Math.random() * st.mobs.length)], x, y, { hpMul: k, elite: randElite() }); } } },
     bombs: { title: '폭탄귀 습격', sub: '몰아서 한꺼번에 터뜨려라', run(k) { const n = 6 + Math.round(k * 2); for (let i = 0; i < n; i++) { const [x, y] = edgePoint(); g.spawnAt('bomber', x, y, { hpMul: k }); } } },
   };
   function fireEvent(key, k = 1) { const E = EVENTS[key]; g.emit('banner', { title: E.title, sub: E.sub, boss: true }); E.run(k); g.emit('event', key); }
@@ -980,17 +1121,19 @@ export function createSim(hooks = {}) {
   /** 쉬지 않고 몰려오기. k = 세기(1 보통, 보스전 중엔 약하게), prog = 0→1 갈수록 빽빽 */
   function horde(dt, k, prog, hpMul = 1, dmgMul = 1) {
     g.spawnT -= dt;
-    const alive = g.enemies.filter((e) => !e.dead).length, cap = Math.round((10 + g.stage * 3 + prog * 10) * Math.sqrt(k));
-    if (g.spawnT <= 0 && alive + g.pendingSpawns < cap) { spawnGroup(k, hpMul, dmgMul); g.spawnT = Math.max(0.35, (1.5 - 0.7 * prog - 0.05 * g.stage) / k); }
+    const alive = g.enemies.filter((e) => !e.dead).length, cap = Math.round((10 + g.depth * 3 + prog * 10) * Math.sqrt(k));
+    if (g.spawnT <= 0 && alive + g.pendingSpawns < cap) { spawnGroup(k, hpMul, dmgMul); g.spawnT = Math.max(0.35, (1.5 - 0.7 * prog - 0.05 * g.depth) / k); }
   }
   function updatePhase(dt) {
     const pending = g.timers.length;
-    if (g.phase === 'wave1' || g.phase === 'wave2') {
+    if (g.chapter && g.phase !== 'intro') { g.chapter.t += dt; if (g.chapter.timedOk && g.chapter.t > g.chapter.limit) { g.chapter.timedOk = false; g.emit('banner', { title: '시간의 문이 닫혔다', sub: '이번 장에서는 비급을 못 받는다' }); } }
+    if (g.phase === 'room') {
       g.hordeT -= dt;
-      horde(dt, 1, 1 - g.hordeT / g.hordeMax);
-      // 2장부터: 두 번째 몰이의 한가운데에 사건 하나
-      if (g.phase === 'wave2' && g.stage >= 2 && !g.evDone && g.hordeT < g.hordeMax / 2) { g.evDone = true; fireEvent(['ring', 'bombs', 'elites', 'stampede'][(g.stage - 2) % 4]); }
-      if (g.hordeT <= 0) { const next = g.phase === 'wave1' ? 'mid' : 'boss'; g.phase = 'cleared'; g.hordeT = 0; g.after(0.8, () => startPhase(next)); }
+      horde(dt, g.room.type === 'cursed' ? 1.2 : 1, 1 - g.hordeT / g.hordeMax);
+      landHazard(dt);
+      // 2장부터: 장의 마지막 전투 방 한가운데에 사건 하나
+      if (g.depth >= 2 && g.chapter.i === PLAN.length - 2 && !g.room.ev && g.hordeT < g.hordeMax / 2) { g.room.ev = true; fireEvent(['ring', 'bombs', 'elites', 'stampede'][(g.depth - 2) % 4]); }
+      if (g.hordeT <= 0) { g.hordeT = 0; endRoom(); }
     } else if ((g.phase === 'mid' || g.phase === 'boss') && g.boss && !g.boss.dead) {
       horde(dt, 0.4, 0.3); // 보스전 중에도 졸개는 계속 온다
     } else if ((g.phase === 'mid' || g.phase === 'boss') && g.boss && g.boss.dead && !pending) {
@@ -1007,14 +1150,14 @@ export function createSim(hooks = {}) {
     if (!keep) { Object.assign(g, { t: 0, player: new Player(), enemies: [], projs: [], fx: [], parts: [], floats: [], kills: 0, hidden: null, hiddenSpec: null, timers: [], boss: null, lab: false, souls: [], runSouls: 0, infuse: null }); }
     else { for (const e of g.enemies) e.dead = true; g.enemies = []; g.projs = []; g.timers = []; g.boss = null; const p = P(); p.hp = p.maxHp; }
     g.endless = { t: 0, offerT: keep ? 60 : 0.5, bossT: 120, bosses: 0 }; g.mode = 'endless';
-    g.stage = 1; g.phase = 'endless'; g.state = 'play'; g.spawnT = 1.5; g.pendingSpawns = 0;
+    g.stage = 1; g.depth = 1; g.relics ??= new Set(); g.chapter = null; g.room = null; g.phase = 'endless'; g.state = 'play'; g.spawnT = 1.5; g.pendingSpawns = 0;
     g.emit('stage', 1); g.emit('banner', { title: '무한 모드', sub: '끝없이 몰려온다 — 얼마나 버틸 수 있나', boss: true });
   };
   function updateEndless(dt) {
     const E = g.endless, p = P(); E.t += dt;
     // 무한 모드는 갈수록 가파르다: 체력 +40%/분, 공격력 +8%/분, 정예 확률 ↑, 90초부터 40초마다 사건, 5분부터 보스가 둘씩
     const min = E.t / 60, hpMul = 1 + min * 0.4, dmgMul = 1 + min * 0.08;
-    g.stage = 1 + (Math.floor(E.t / 75) % 5); // 바닥·날씨는 75초마다 다른 땅으로
+    g.stage = 1 + (Math.floor(E.t / 75) % 5); g.depth = Math.min(5, 1 + Math.floor(E.t / 90)); // 바닥·날씨는 75초마다 다른 땅으로
     horde(dt, 1 + min * 0.3, Math.min(1, min / 4), hpMul, dmgMul);
     E.offerT -= dt; E.bossT -= dt;
     E.eventT = (E.eventT ?? 90) - dt;
@@ -1033,14 +1176,19 @@ export function createSim(hooks = {}) {
   }
 
   function reward(which) {
-    const p = P(), key = `${g.stage}-${which}`;
-    if (which === 'boss') { p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.4); g.addSouls(10 * g.stage); }
+    const p = P(), key = `${g.depth}-${which}`;
+    if (which === 'boss') { p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.4); g.addSouls(Math.round(10 * g.depth * (land().danger ? 1.5 : 1))); }
     for (const s of g.souls) g.addSouls(s.n); g.souls = [];
     if (UNLOCK[key]) p.slots = UNLOCK[key];
-    if (which === 'boss' && g.stage === STAGES.length) { g.addSouls(50); g.state = 'victory'; g.emit('victory'); return; }
+    if (which === 'boss' && g.depth === 5) { g.addSouls(50); g.state = 'victory'; g.emit('victory'); return; }
+    if (which === 'mid') { offer(() => g.after(0.6, nextNode)); return; }
+    // 최종 보스: 스킬 → (시간의 문) 비급 → (위험한 땅) 비급 → 갈림길 → 다음 장
+    const timed = g.chapter.timedOk, danger = land().danger;
+    if (timed) g.emit('banner', { title: '시간의 문이 열렸다', sub: `${clockStr(g.chapter.t)} — 비급 하나` });
     offer(() => {
-      if (which === 'mid') startPhase('wave2');
-      else { g.stage++; g.emit('stage', g.stage); g.after(2.2, () => startPhase('wave1')); g.phase = 'intro'; }
+      const after = () => landChoice((L) => startChapter(g.depth + 1, L));
+      const r2 = () => (danger ? relicChoice(after, '위험한 땅의 보상') : after());
+      if (timed) relicChoice(r2, '시간의 문'); else r2();
     });
   }
   /** 스킬 3장(+ 슬롯이 다 찼으면 회복 카드) 제시. 매 판 무작위라 판마다 빌드가 달라진다. */
@@ -1087,12 +1235,12 @@ export function createSim(hooks = {}) {
   g.refreshHidden = refreshHidden;
 
   g.startRun = () => {
-    Object.assign(g, { t: 0, player: new Player(), enemies: [], projs: [], fx: [], parts: [], floats: [], stage: 1, phase: 'intro', kills: 0, hidden: null, hiddenSpec: null, timers: [], boss: null, lab: false, souls: [], runSouls: 0, infuse: null, mode: 'story', endless: null, pendingSpawns: 0, hordeT: 0 });
+    Object.assign(g, { t: 0, player: new Player(), enemies: [], projs: [], fx: [], parts: [], floats: [], stage: 1, depth: 1, phase: 'intro', kills: 0, hidden: null, hiddenSpec: null, timers: [], boss: null, lab: false, souls: [], runSouls: 0, infuse: null, mode: 'story', endless: null, pendingSpawns: 0, hordeT: 0, relics: new Set(), visited: [], chapter: null, room: null });
     g.state = 'play'; g.emit('stage', 1);
-    g.after(0.4, () => offer(() => g.after(1.0, () => startPhase('wave1'))));
+    g.after(0.4, () => offer(() => startChapter(1, 1)));
   };
   g.startLab = (ids) => {
-    Object.assign(g, { t: 0, player: new Player(), enemies: [], projs: [], fx: [], parts: [], floats: [], stage: 1, phase: 'lab', kills: 0, hidden: null, timers: [], boss: null, lab: true, souls: [], infuse: null, mode: 'lab', endless: null, pendingSpawns: 0 });
+    Object.assign(g, { t: 0, player: new Player(), enemies: [], projs: [], fx: [], parts: [], floats: [], stage: 1, depth: 1, relics: new Set(), chapter: null, room: null, phase: 'lab', kills: 0, hidden: null, timers: [], boss: null, lab: true, souls: [], infuse: null, mode: 'lab', endless: null, pendingSpawns: 0 });
     const p = P(); p.slots = 5; p.skills = ids.map((i) => SKILLS[i]); p.gauge = 100;
     g.hiddenSpec = genHidden(ids); refreshInfuse();
     g.state = 'play';
