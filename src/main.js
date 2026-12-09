@@ -1,10 +1,11 @@
 // main.js — pixelcore 앱 하나, 장면 하나. 입력 → sim → 그리기.
 import { createApp, registerSynthAlias } from '../engine/pixelcore.js';
-import { createSim, W, H } from './sim.js?v=mxfkftsd';
-import { bakeStage, envFor, ambFor, rampForEnemy, drawPlayer, drawEnemy, drawProjs, drawFx, drawHidden, drawWorldText, drawWorldText2d, disintegrate } from './render.js?v=mxfkftsd';
-import { startFallback } from './fallback.js?v=mxfkftsd';
-import { createHud, loadDex } from './hud.js?v=mxfkftsd';
-import { loadForge, saveForge, checkUnlocks, swordOptions } from './forge.js?v=mxfkftsd';
+import { createSim, W, H } from './sim.js?v=mxfkyc15';
+import { bakeStage, envFor, ambFor, rampForEnemy, drawPlayer, drawEnemy, drawProjs, drawFx, drawHidden, drawWorldText, drawWorldText2d, disintegrate } from './render.js?v=mxfkyc15';
+import { startFallback } from './fallback.js?v=mxfkyc15';
+import { ELEMS } from './data.js?v=mxfkyc15';
+import { createHud, loadDex } from './hud.js?v=mxfkyc15';
+import { loadForge, saveForge, checkUnlocks, swordOptions } from './forge.js?v=mxfkyc15';
 
 const KEYS = {
   ArrowLeft: ['left'], KeyA: ['left'], ArrowRight: ['right'], KeyD: ['right'], ArrowUp: ['up'], KeyW: ['up'], ArrowDown: ['down'], KeyS: ['down'],
@@ -34,7 +35,7 @@ function sound(name, d) {
 }
 
 const g = createSim({
-  dress(e) { e.ramp = rampForEnemy(e); },
+  dress(e) { e.ramp = e.tint != null ? ELEMS[e.tint].ramp : rampForEnemy(e); }, // 새 잡몹은 속성 색으로 물든다 (팔레트 안의 색)
   event(name, d) {
     sound(name, d); hud?.onEvent(name, d); if (name === 'kill') disintegrate(g, d);
     if (name === 'soul') { forge.souls += d; forge.total += d; const now = performance.now(); if (now - saveT > 1500) { saveT = now; saveForge(forge); } }

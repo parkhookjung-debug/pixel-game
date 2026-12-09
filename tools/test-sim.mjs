@@ -3,7 +3,7 @@ import { createSim, STAGES } from '../src/sim.js';
 import { swordOptions, FORMS } from '../src/forge.js';
 const log = [];
 let offer = null;
-const g = createSim({ dress(e) { e.ramp = [0x111111, 0x333333, 0x777777, 0xaaaaaa, 0xffffff]; }, event(n, d) { if (n === 'offer') offer = d; if (n === 'skill') casts[d.archKey] = (casts[d.archKey] ?? 0) + 1; if (['stage', 'victory', 'dead', 'hiddenUnlocked', 'hidden', 'parry', 'deflect', 'enrage', 'afterglow', 'brandPop'].includes(n)) log.push(n + (n === 'stage' ? d : '')); } });
+const g = createSim({ dress(e) { e.ramp = [0x111111, 0x333333, 0x777777, 0xaaaaaa, 0xffffff]; }, event(n, d) { if (n === 'offer') offer = d; if (n === 'skill') casts[d.archKey] = (casts[d.archKey] ?? 0) + 1; if (['stage', 'victory', 'dead', 'hiddenUnlocked', 'hidden', 'parry', 'deflect', 'enrage', 'afterglow', 'eliteKill', 'event', 'lastStand'].includes(n)) log.push(n + (n === 'stage' ? d : '')); } });
 g.setSword(+(process.argv[2] ?? 0), process.argv[3] ?? 'light', 'base', process.argv[4] ?? null); // node tools/test-sim.mjs 15 → +15 천검으로
 g.startRun();
 let t = 0, hiddenCasts = 0;

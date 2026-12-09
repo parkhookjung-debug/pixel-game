@@ -1,7 +1,8 @@
-// gamefx.js — 게임성(Claude) 쪽에서 새로 만든 규칙의 그림: 보스 위험 지대(hz), 낙인(brand), 결계(ward).
+// gamefx.js — 게임성(Claude) 쪽에서 새로 만든 규칙의 그림: 보스 위험 지대(hz), 낙인(brand), 결계(ward),
+// 적 표시(etag: 정예 기운·방패·폭탄 심지·추격귀 속도), 무당의 축복(link), 중간 보스 호위 사슬(tether), 최후의 결전(arena).
 // 판정은 sim.js가 하고 여기서는 g.fx를 읽어 그리기만 한다. render.js의 drawFx가 부른다.
 // 모양은 '무엇이 언제 맞는지'를 읽히게 하는 최소한만 그린다 — 더 예쁘게 다듬는 건 디자인(Codex) 몫.
-import { ELEMS } from './data.js?v=mxfkftsd';
+import { ELEMS } from './data.js?v=mxfkyc15';
 
 const TAU = Math.PI * 2;
 const ADD = { blend: 'add', lit: false, gain: 1.4, z: 0 }, ALPHA = { blend: 'alpha', lit: false, gain: 1, z: 0 };
@@ -14,6 +15,10 @@ export function drawGameFx(r, g, f) {
     case 'hz': hazard(fx, g, f); return true;
     case 'brand': brand(fx, g, f); return true;
     case 'ward': ward(fx, g, f); return true;
+    case 'etag': etag(fx, g, f.owner); return true;
+    case 'link': { const k = f.t / f.life, E = f.ramp ?? [0, 0, 0xe62a44, 0xff8a98, 0xffe0e4]; fx.style(ADD); fx.line(f.x, f.y - 6, f.x2, f.y2 - 6, 1, E[3], 1 - k); fx.ring(f.x2, f.y2 - 6, 4 + k * 8, 1, E[4], 1 - k); return true; }
+    case 'tether': tether(fx, g, f.owner); return true;
+    case 'arena': arena(fx, g, f); return true;
   }
   return false;
 }
@@ -76,4 +81,45 @@ function ward(fx, g, f) {
     fx.style(ADD); fx.glow(x, y - 4, 5, E[3], 0.5 * a);
   }
   const sweep = f.t * 1.7; fx.line(f.x + Math.cos(sweep) * R, f.y + Math.sin(sweep) * R * 0.6, f.x + Math.cos(sweep + Math.PI) * R, f.y + Math.sin(sweep + Math.PI) * R * 0.6, 1, E[3], 0.3 * a);
+}
+
+const GOLD = [0x5a4a1e, 0xb09a4a, 0xf0dc8c, 0xfff4c6, 0xffffff];
+/** 적에게 붙는 표시 */
+function etag(fx, g, e) {
+  if (!e || e.dead) return;
+  if (e.elite) { // 정예: 금빛 기운 + 변이마다 다른 무늬
+    const pulse = 0.5 + 0.5 * Math.sin(g.t * 6 + e.id);
+    fx.style(ADD); fx.ring(e.x, e.y, e.r + 4 + pulse, 1, GOLD[2], 0.7, 0.5); fx.glow(e.x, e.y - 6, e.r + 8, GOLD[1], 0.35 + 0.2 * pulse);
+    const k = e.elite, y = e.y - e.r - 16;
+    if (k === 'huge') fx.rect(Math.round(e.x) - 2, Math.round(y), 5, 3, GOLD[3], 0.9);
+    else if (k === 'swift') for (let i = 0; i < 2; i++) fx.tri(e.x - 4 + i * 4, y, e.x - 1 + i * 4, y + 2, e.x - 4 + i * 4, y + 4, GOLD[3], 0.9);
+    else if (k === 'volatile') fx.star(e.x, y + 2, 3 + pulse, 0xff8a40, 0.9);
+    else if (k === 'regen') { fx.rect(Math.round(e.x) - 2, Math.round(y) + 1, 5, 1, 0x8cf06a, 0.9); fx.rect(Math.round(e.x), Math.round(y) - 1, 1, 5, 0x8cf06a, 0.9); }
+  }
+  if (e.type === 'shield' && e.stagger <= 0 && e.stun <= 0) { // 방패: 바라보는 쪽에 반달 막
+    fx.style(ADD); const a = e.face, R = e.r + 5;
+    for (let i = 0; i < 6; i++) { const t0 = a - 1 + (i / 6) * 2, t1 = a - 1 + ((i + 1) / 6) * 2; fx.line(e.x + Math.cos(t0) * R, e.y - 5 + Math.sin(t0) * R * 0.7, e.x + Math.cos(t1) * R, e.y - 5 + Math.sin(t1) * R * 0.7, 1, 0xc0c8d8, 0.75); }
+  }
+  if (e.type === 'bomber' && e.fuse) { // 심지: 빨라지는 깜빡임
+    const on = Math.sin(g.t * (14 + (1 - e.tele / Math.max(0.01, e.teleMax)) * 40)) > 0;
+    fx.style(ADD); fx.glow(e.x, e.y - 8, 7, 0xff5a1e, on ? 0.9 : 0.3); fx.star(e.x, e.y - 10, on ? 3 : 1, 0xffe6a0, 1);
+  }
+  if (e.type === 'stalker' && e.rush > 0.6) { // 추격귀: 빨라질수록 꼬리가 길다
+    const a = Math.atan2(g.player.y - e.y, g.player.x - e.x), L = 4 + e.rush * 5; fx.style(ADD); fx.band(e.x, e.y - 4, e.x - Math.cos(a) * L, e.y - 4 - Math.sin(a) * L, 3, 0.5, 0xc09aff, 0.5);
+  }
+  if (e.buffT > 0) { fx.style(ADD); fx.ring(e.x, e.y - 2, e.r + 2, 1, 0xff8a98, 0.4 + 0.3 * Math.sin(g.t * 10), 0.5); }
+}
+/** 중간 보스와 호위를 잇는 사슬: 호위가 살아 있으면 보스 둘레에 막 */
+function tether(fx, g, boss) {
+  if (!boss || !boss.guards) return;
+  const alive = boss.guards.filter((x) => !x.dead); if (!alive.length) return;
+  fx.style(ADD);
+  for (const q of alive) { const n = 8; for (let i = 0; i < n; i++) { if ((i + Math.floor(g.t * 10)) % 2) continue; const t0 = i / n, t1 = (i + 1) / n; fx.line(q.x + (boss.x - q.x) * t0, q.y - 6 + (boss.y - q.y) * t0, q.x + (boss.x - q.x) * t1, q.y - 6 + (boss.y - q.y) * t1, 1, GOLD[2], 0.8); } }
+  fx.ring(boss.x, boss.y - 8, boss.r + 8, 1, GOLD[3], 0.6 + 0.2 * Math.sin(g.t * 8)); fx.glow(boss.x, boss.y - 8, boss.r + 12, GOLD[1], 0.25);
+}
+/** 최후의 결전: 좁아지는 타원 결계. 바깥은 붉게 */
+function arena(fx, g, f) {
+  const R = f.rad, sq = 1 / 1.6;
+  fx.style(ADD); fx.ring(f.x, f.y, R, 2, WARN, 0.75 + 0.2 * Math.sin(g.t * 8), sq); fx.ring(f.x, f.y, R + 6, 1, WARN, 0.35, sq);
+  for (let i = 0; i < 16; i++) { const a = g.t * 0.6 + (i / 16) * TAU, x = f.x + Math.cos(a) * R, y = f.y + Math.sin(a) * R * sq; fx.line(x, y, x + Math.cos(a) * 8, y + Math.sin(a) * 8 * sq, 1, WARN, 0.5); }
 }

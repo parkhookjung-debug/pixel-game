@@ -3,7 +3,7 @@
 //   바람 = 휘어 도는 바람결 · 대지 = 튀었다 떨어지는 돌 조각과 흙먼지 · 맹독 = 떠오르다 터지는 거품
 //   신성 = 십자 반짝임 · 암흑 = 번지는 보랏빛 연기 · 혈기 = 떨어지는 핏방울 · 공허 = 떨리며 빨려드는 사각 글리치
 // 파티클은 g.parts에 넣고 render.js의 drawParts가 그린다. 색은 ramp를 따라 밝음 → 어둠으로 식는다.
-import { ELEMS } from './data.js?v=mxfkftsd';
+import { ELEMS } from './data.js?v=mxfkyc15';
 
 const TAU = Math.PI * 2, R = (a, b) => a + Math.random() * (b - a);
 const CAP = 900;

@@ -14,9 +14,15 @@
 
 겹치는 곳의 약속:
 
-- **render.js / skillfx.js는 sim의 상태를 읽기만 한다.** sim이 만드는 이름은 그대로 둔다: `g.fx`의 `kind`(`pillar`·`spin`·`zone`·`beam`·`marks`·`seal`·`orbit`·`shock`·`implode`·`siphon`·`click`·`hz`·`brand`·`ward` …), 투사체 `b.kind`(`crescent`·`spear`·`shard`·`tornado`·`glob`·`dorb`·`scythe`·`flyblade`·`swave`·`arrow`·`orb`), 필드(`elem`, `style`, `t`, `life`, `hitAt`, `rad` …), 플레이어 표시 상태(`p.charging`, `p.aiming`). 새 그림이 새 데이터가 필요하면 게임성 쪽에 요청한다.
+- **render.js / skillfx.js는 sim의 상태를 읽기만 한다.** sim이 만드는 이름은 그대로 둔다: `g.fx`의 `kind`(`pillar`·`spin`·`zone`·`beam`·`marks`·`seal`·`orbit`·`shock`·`implode`·`siphon`·`click`·`hz`·`brand`·`ward`·`etag`·`link`·`tether`·`arena` …), 투사체 `b.kind`(`crescent`·`spear`·`shard`·`tornado`·`glob`·`dorb`·`scythe`·`flyblade`·`swave`·`arrow`·`orb`), 필드(`elem`, `style`, `t`, `life`, `hitAt`, `rad` …), 플레이어 표시 상태(`p.charging`, `p.aiming`). 새 그림이 새 데이터가 필요하면 게임성 쪽에 요청한다.
 - 판정 크기(적 `r`, 스킬 `rad`, 사거리)는 게임성 쪽 값이다. 그림을 키우더라도 판정 숫자는 바꾸지 않는다.
 - `hud.js`의 문구·버튼 동작은 게임성, 생김새(클래스·CSS·배치)는 디자인.
+
+## 디자인 쪽에 남긴 요청
+
+- 새 잡몹 6종(`bomber` 폭탄귀 · `shield` 방패병 · `shaman` 무당 · `nest` 독 둥지 · `bloater` 부풀이 · `stalker` 추격귀)은 지금
+  `ETYPES.look`으로 있는 그림(swarm/brute/caster/dummy)을 빌리고 `tint` 속성 색으로 물들어 있다. 전용 도트가 생기면 `SPRITES`에
+  같은 이름으로 넣고 sim의 `look`을 빼 달라고 게임성 쪽에 알리면 된다. 판정 크기 `r`은 그대로.
 
 ## 꼭 지킬 것
 
@@ -32,6 +38,7 @@
 node tools/test-data.mjs     # 스킬 140개·히든 생성기
 node tools/test-skills.mjs   # 스킬 140개를 발동 방식대로 눌러 오류·적중
 node tools/test-boss.mjs     # 보스 10명 고유 기술·광폭화
+node tools/test-mobs.mjs     # 새 잡몹·정예·사건·보스 기믹
 node tools/test-aim.mjs      # 마우스 조준·클릭 튕겨내기
 node tools/test-sim.mjs 6    # 봇이 한 판 끝까지 (victory가 나와야 한다)
 ```

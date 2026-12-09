@@ -4,13 +4,13 @@ import {
   bakeScene, Z, rampFrom, buildPalette, registerPalette, hexToLinear,
   shapeRect, shapeBlob, formFlat, formRelief, patternOf, paintSurface, font, scaleFont, FONT_BOLD, FONT_UI,
 } from '../engine/pixelcore.js';
-import { ELEMS, ARCHS } from './data.js?v=mxfkftsd';
-import { SPRITES, drawSprite, spritePixels } from './sprites.js?v=mxfkftsd';
-import { drawParts, trail, part, elemBurst } from './pfx.js?v=mxfkftsd';
-import { W, H, ARENA } from './sim.js?v=mxfkftsd';
-import { FORMS, DYES, dyeOf } from './forge.js?v=mxfkftsd';
-import { drawSkillProj, drawSkillFx, drawSkillUI } from './skillfx.js?v=mxfkftsd';
-import { drawGameFx } from './gamefx.js?v=mxfkftsd'; // 게임성 쪽 새 규칙의 그림 (보스 위험 지대·낙인·결계)
+import { ELEMS, ARCHS } from './data.js?v=mxfkyc15';
+import { SPRITES, drawSprite, spritePixels } from './sprites.js?v=mxfkyc15';
+import { drawParts, trail, part, elemBurst } from './pfx.js?v=mxfkyc15';
+import { W, H, ARENA } from './sim.js?v=mxfkyc15';
+import { FORMS, DYES, dyeOf } from './forge.js?v=mxfkyc15';
+import { drawSkillProj, drawSkillFx, drawSkillUI } from './skillfx.js?v=mxfkyc15';
+import { drawGameFx } from './gamefx.js?v=mxfkyc15'; // 게임성 쪽 새 규칙의 그림 (보스 위험 지대·낙인·결계)
 
 const TAU = Math.PI * 2;
 
@@ -196,7 +196,7 @@ function arcBand(fx, x, y, rad, a0, a1, w, c, alpha, n = 10) {
 
 export const PAL_PLAYER = { h: RAMP.hair[1], b: RAMP.band[2], r: RAMP.band[1], s: RAMP.skin[2], e: 0x06060c, w: RAMP.white[3], c: RAMP.coat[2], d: RAMP.coat[1],
   y: RAMP.gold[1], l: RAMP.coat[0], p: RAMP.white[1], k: RAMP.ink[1], m: RAMP.steel[2] };
-function spriteOf(e) { return SPRITES[e.type.startsWith('dummy') ? 'dummy' : e.type] ?? (e.boss ? SPRITES.mid : SPRITES.grunt); }
+function spriteOf(e) { const k = e.look ?? e.type; return SPRITES[k.startsWith('dummy') ? 'dummy' : k] ?? (e.boss ? SPRITES.mid : SPRITES.grunt); } // look: 새 잡몹이 빌려 쓰는 그림 (sim ETYPES)
 export function palOf(e) {
   if (e._pal) return e._pal;
   const R = e.ramp, t = e.type, evil = e.boss || t === 'brute' || t === 'swarm', dummy = t.startsWith('dummy');
