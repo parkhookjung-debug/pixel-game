@@ -27,6 +27,12 @@
   만들면 `bakeStage`/`envFor`/`ambFor`/`weather`가 6·7을 받게 하고 `look`을 빼면 된다.
 - 문·비급·상점·갈림길 고르기 화면은 `hud.js` `choiceUI`(스킬 카드와 같은 `.card` 모양)를 쓴다. 문마다 그림(스컬처럼 문에 보상 상징)을 넣어 주면 좋다.
 
+## 두 번째 게임: 박자 주먹 (`beat/`)
+
+엔진 없이 Canvas 2D로 그린다(384x216, 정수 배율). 같은 역할 나누기: 게임성 = `beat/src/data.js` `sim.js` `music.js`의 곡 구조·판정 `main.js` `tools/test-beat.mjs`,
+디자인 = `beat/src/art.js` 캐릭터 도트(`CHARS`·`POSES`) `render.js` 무대·HUD, `beat/index.html` CSS. render는 sim을 읽기만 한다.
+판정 창(`WIN`)·판정 자리(`strike.x/y/w/h/r`)는 게임성 값. 화면 확인은 `beat/?mute=1&auto=1`(봇이 정박으로 플레이).
+
 ## 꼭 지킬 것
 
 - **색은 팔레트 안에서.** pixelcore는 최종 화면을 팔레트로 스냅한다. 새 색은 `src/render.js`의 `RAMP`에 램프로 넣는다.
@@ -45,6 +51,7 @@ node tools/test-mobs.mjs     # 새 잡몹·정예·사건·보스 기믹
 node tools/test-stages.mjs   # 장의 길·문·상점·갈림길·비급
 node tools/test-aim.mjs      # 마우스 조준·클릭 튕겨내기
 node tools/test-sim.mjs 6    # 봇이 한 판 끝까지 (victory가 나와야 한다)
+node tools/test-beat.mjs     # 박자 주먹: 세 무대 클리어·받아치기·MISS
 ```
 
 화면 확인은 Playwright(Chromium)로 `index.html?lite=1&mute=1`과 `?mute=1`을 띄워 스크린샷. 브라우저 콘솔 오류 0개.

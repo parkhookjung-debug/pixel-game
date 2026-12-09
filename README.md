@@ -43,6 +43,12 @@
 
 자세한 기획은 [DESIGN.md](DESIGN.md).
 
+## 박자 주먹 — BEAT KNUCKLE (`beat/`)
+
+같은 저장소의 두 번째 게임. 리듬 + 격투: 박에 맞춰 때리고(PERFECT/GREAT/GOOD), 적이 치는 박에 받아친다.
+곡은 무대마다 WebAudio로 그 자리에서 만든다. Canvas 2D라 WebGL이 안 되는 기기에서도 돈다.
+플레이: https://parkhookjung-debug.github.io/pixel-game/beat/ · 기획: [beat/DESIGN.md](beat/DESIGN.md) · 점검: `node tools/test-beat.mjs`
+
 ## 실행
 
 정적 파일뿐이라 아무 정적 서버로 연다 (ES 모듈이라 `file://`로는 안 된다).
