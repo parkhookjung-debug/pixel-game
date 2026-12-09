@@ -1,0 +1,51 @@
+# AGENTS.md — 이 저장소에서 일하는 AI 에이전트 안내
+
+"검 한 자루"는 pixelcore(WebGL2 픽셀 엔진, `engine/`) 위에 만든 탑다운 검 액션 게임이다. 기획은 `DESIGN.md`, 실행·구조는 `README.md`.
+화면 글자(HUD·메뉴·카드)는 전부 한국어이고, 사용자와도 한국어로 이야기한다.
+
+## 역할 나누기
+
+두 에이전트가 같은 저장소를 나눠 맡는다. **자기 범위 밖의 파일은 고치지 말고**, 필요하면 사용자에게 요청을 남긴다.
+
+| 담당 | 누가 | 파일 |
+|---|---|---|
+| **디자인** (그래픽·연출·UI 모양) | Codex | `src/sprites.js` 캐릭터 도트 · `src/render.js` 그리기 · `src/skillfx.js` 스킬 이펙트 · `src/pfx.js` 파티클 · `src/fallback.js` 간이 렌더러 · `index.html`의 CSS · `src/forge.js`의 `swordPixels`/`paintSword`와 각 검의 `pal`·모양 값 · `src/hud.js`의 마크업 모양 |
+| **게임성** (규칙·밸런스·진행) | Claude | `src/sim.js` 전투·스테이지 · `src/data.js` 스킬·히든 스킬 수치 · `src/forge.js`의 강화 확률·비용·검 능력치(`game`, `swordStats`) · `src/main.js` 입력·흐름 · `tools/test-*.mjs` · `DESIGN.md` 규칙 |
+
+겹치는 곳의 약속:
+
+- **render.js / skillfx.js는 sim의 상태를 읽기만 한다.** sim이 만드는 이름은 그대로 둔다: `g.fx`의 `kind`(`pillar`·`spin`·`zone`·`beam`·`marks`·`seal`·`orbit`·`shock`·`implode`·`siphon`·`click` …), 투사체 `b.kind`(`crescent`·`spear`·`shard`·`tornado`·`glob`·`dorb`·`scythe`·`flyblade`·`swave`·`arrow`·`orb`), 필드(`elem`, `style`, `t`, `life`, `hitAt`, `rad` …), 플레이어 표시 상태(`p.charging`, `p.aiming`). 새 그림이 새 데이터가 필요하면 게임성 쪽에 요청한다.
+- 판정 크기(적 `r`, 스킬 `rad`, 사거리)는 게임성 쪽 값이다. 그림을 키우더라도 판정 숫자는 바꾸지 않는다.
+- `hud.js`의 문구·버튼 동작은 게임성, 생김새(클래스·CSS·배치)는 디자인.
+
+## 꼭 지킬 것
+
+- **색은 팔레트 안에서.** pixelcore는 최종 화면을 팔레트로 스냅한다. 새 색은 `src/render.js`의 `RAMP`에 램프로 넣는다.
+- **매 프레임 빛은 `gi: 0`.** GI에 먹이는 빛을 매 프레임 움직이면 저사양 GPU에서 렌더링이 멈춘다.
+- **사용자 기기는 WebGL 합성 셰이더가 안 돈다** → `src/fallback.js`(Canvas 2D, 화면 해상도로 그림)가 자동으로 대신한다. 그림을 바꾸면 **두 경로 모두** 확인한다: `?lite=1`(간이)과 기본(WebGL). fx에서 쓸 수 있는 도형은 fallback이 구현한 것만: `rect` `pixel` `line` `circle` `ellipse` `ring(…, squash)` `glow` `star` `band` `tri`.
+- pixelcore 비트맵 글꼴은 ASCII만 된다. 한국어 글자는 DOM(`hud.js`)으로.
+- 스프라이트는 글자 지도(한 글자 = 한 픽셀). 외곽선과 명암은 `build()`가 자동으로 넣는다.
+
+## 확인
+
+```
+node tools/test-data.mjs     # 스킬 100개·히든 생성기
+node tools/test-skills.mjs   # 스킬 100개를 발동 방식대로 눌러 오류·적중
+node tools/test-aim.mjs      # 마우스 조준·클릭 튕겨내기
+node tools/test-sim.mjs 6    # 봇이 한 판 끝까지 (victory가 나와야 한다)
+```
+
+화면 확인은 Playwright(Chromium)로 `index.html?lite=1&mute=1`과 `?mute=1`을 띄워 스크린샷. 브라우저 콘솔 오류 0개.
+`window.__game`으로 게임 상태에 접근할 수 있다.
+
+## 배포 (GitHub Pages)
+
+작업 전에 `git pull --rebase`로 상대의 변경을 받는다. 커밋은 작게, 자기 범위 파일만.
+
+```
+node tools/bump.mjs                 # import에 ?v= 붙여 캐시 무효화 (Pages는 10분 캐시)
+git add -A && git commit -m "…"     # 메시지는 한국어로 무엇이 바뀌었는지
+git push origin main && git push origin main:gh-pages
+```
+
+플레이 주소: https://parkhookjung-debug.github.io/pixel-game/ (`?lite=1` 간이 렌더러 강제, `?mute=1` 소리 끔, `?pixel=1` 정수 배율)

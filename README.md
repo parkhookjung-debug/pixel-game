@@ -67,3 +67,7 @@ WebGL2가 안 되는 기기에서는 자동으로 Canvas 2D 간이 렌더러로 
 | `src/hud.js` | 한국어 HUD·메뉴·스킬 카드 (DOM — 엔진 비트맵 폰트는 ASCII 전용) |
 | `src/main.js` | pixelcore 앱, 입력, 소리 |
 | `engine/` | pixelcore 엔진 (MIT) |
+
+## 작업 나누기
+
+디자인(그래픽·연출)은 Codex, 게임성(규칙·밸런스)은 Claude가 맡는다. 범위와 약속은 [AGENTS.md](AGENTS.md).
