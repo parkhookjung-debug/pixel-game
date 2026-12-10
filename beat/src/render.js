@@ -1,8 +1,8 @@
 // 박자 주먹 — 화면 그리기 (Canvas 2D, 384x216 도트를 정수 배율로 키운다). sim 상태를 읽기만 한다.
-import { mk, figure, text, textW, shade, CHARS } from './art.js';
+import { mk, figure, text, textW, shade, CHARS } from './art.js?v=mxhompx5';
 const tall = (n) => { const c = CHARS[n]; return c.leg + c.torso + c.hh; };
-import { ARENA, GRADE } from './data.js';
-import { inArea } from './sim.js';
+import { ARENA, GRADE } from './data.js?v=mxhompx5';
+import { inArea } from './sim.js?v=mxhompx5';
 
 export const W = 384, H = 216;
 const FLOOR_Y = 130;

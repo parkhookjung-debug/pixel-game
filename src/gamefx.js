@@ -2,7 +2,7 @@
 // 적 표시(etag: 정예 기운·방패·폭탄 심지·추격귀 속도), 무당의 축복(link), 중간 보스 호위 사슬(tether), 최후의 결전(arena), 독늪 웅덩이(bog).
 // 판정은 sim.js가 하고 여기서는 g.fx를 읽어 그리기만 한다. render.js의 drawFx가 부른다.
 // 모양은 '무엇이 언제 맞는지'를 읽히게 하는 최소한만 그린다 — 더 예쁘게 다듬는 건 디자인(Codex) 몫.
-import { ELEMS } from './data.js?v=mxfmhiz4';
+import { ELEMS } from './data.js?v=mxhompx5';
 
 const TAU = Math.PI * 2;
 const ADD = { blend: 'add', lit: false, gain: 1.4, z: 0 }, ALPHA = { blend: 'alpha', lit: false, gain: 1, z: 0 };

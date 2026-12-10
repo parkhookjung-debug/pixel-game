@@ -1,6 +1,6 @@
 // 박자 주먹 — 전투 규칙. DOM·소리 없이 순수하게 돈다 (node 테스트 가능).
 // 시간 t는 곡 시간(초). 0박 = 곡 시작. 처음 4박은 카운트.
-import { WIN, GRADE, ARENA, MOVES, COMBOS, ETYPES, BOSSES, STAGES, DROP_BEATS } from './data.js';
+import { WIN, GRADE, ARENA, MOVES, COMBOS, ETYPES, BOSSES, STAGES, DROP_BEATS } from './data.js?v=mxhompx5';
 
 const INTRO = 4;
 
