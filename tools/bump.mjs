@@ -2,7 +2,8 @@
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 const v = Date.now().toString(36);
 const files = ['index.html', ...readdirSync('src').filter((f) => f.endsWith('.js')).map((f) => 'src/' + f),
-  'beat/index.html', ...readdirSync('beat/src').filter((f) => f.endsWith('.js')).map((f) => 'beat/src/' + f)];
+  'beat/index.html', ...readdirSync('beat/src').filter((f) => f.endsWith('.js')).map((f) => 'beat/src/' + f),
+  'horde/index.html', ...readdirSync('horde/src').filter((f) => f.endsWith('.js')).map((f) => 'horde/src/' + f)];
 for (const f of files) {
   const s = readFileSync(f, 'utf8');
   const t = s.replace(/((?:from |import\(|src=)["'](?:\.\/|src\/)[\w-]+\.js)(\?v=\w+)?(["'])/g, `$1?v=${v}$3`);

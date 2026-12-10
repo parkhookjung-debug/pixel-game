@@ -33,6 +33,12 @@
 디자인 = `beat/src/art.js` 캐릭터 도트(`CHARS`·`POSES`) `render.js` 무대·HUD, `beat/index.html` CSS. render는 sim을 읽기만 한다.
 판정 창(`WIN`)·판정 자리(`strike.x/y/w/h/r`)는 게임성 값. 화면 확인은 `beat/?mute=1&auto=1`(봇이 정박으로 플레이).
 
+## 세 번째 게임: 천 번 베기 (`horde/`)
+
+엔진 없이 Canvas 2D(480x270, 화면 채움). 같은 역할 나누기: 게임성 = `horde/src/data.js` `sim.js` `main.js` `tools/test-horde.mjs` `horde/DESIGN.md`,
+디자인 = `horde/src/art.js` 도트·아이콘 `render.js` 빛·파티클·이펙트 `audio.js` 소리, `horde/index.html` CSS. render는 sim을 읽기만 한다(`g.fx`의 `k`: `slash`·`nova`·`bolt`·`scorch`·`boom`·`mark`·`line`·`wave`·`flash`, 투사체 `k`: `knife`·`crescent`·`scythe`).
+판정 크기(`ENEMIES.r`, 무기 `range`·`area`)는 게임성 값. 화면 확인은 `horde/?auto=1&mute=1&ff=300`(봇이 5분까지 빨리 감은 뒤 플레이).
+
 ## 꼭 지킬 것
 
 - **색은 팔레트 안에서.** pixelcore는 최종 화면을 팔레트로 스냅한다. 새 색은 `src/render.js`의 `RAMP`에 램프로 넣는다.
@@ -52,6 +58,7 @@ node tools/test-stages.mjs   # 장의 길·문·상점·갈림길·비급
 node tools/test-aim.mjs      # 마우스 조준·클릭 튕겨내기
 node tools/test-sim.mjs 6    # 봇이 한 판 끝까지 (victory가 나와야 한다)
 node tools/test-beat.mjs     # 박자 주먹: 세 무대 클리어·받아치기·MISS
+node tools/test-horde.mjs    # 천 번 베기: 봇이 10분 버티고 여왕을 베는지(세 캐릭터), 가만히 있으면 쓰러지는지
 ```
 
 화면 확인은 Playwright(Chromium)로 `index.html?lite=1&mute=1`과 `?mute=1`을 띄워 스크린샷. 브라우저 콘솔 오류 0개.

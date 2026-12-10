@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>천 번 베기 — A THOUSAND CUTS</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #06040c; overflow: hidden; color: #efe8ff;
+    font-family: "Galmuri11", "DungGeunMo", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; user-select: none; }
+  #wrap { position: fixed; inset: 0; display: grid; place-items: center; }
+  canvas#view { display: block; image-rendering: pixelated; image-rendering: crisp-edges; outline: none; cursor: crosshair; }
+  canvas.px { image-rendering: pixelated; image-rendering: crisp-edges; }
+
+  #hud { position: fixed; inset: 0; pointer-events: none; display: none; }
+  #hud.on { display: block; }
+  #xp { position: absolute; left: 0; right: 0; top: 0; height: 10px; background: #120c22; border-bottom: 2px solid #000; }
+  #xp i { display: block; height: 100%; width: 0; background: linear-gradient(#7af0ff, #2a9ad8); box-shadow: 0 0 10px #4ad0ff; transition: width .12s; }
+  #lv { position: absolute; right: 10px; top: 14px; font-size: 15px; color: #7af0ff; text-shadow: 2px 2px 0 #000; }
+  #time { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); font-size: 24px; letter-spacing: .08em; text-shadow: 2px 2px 0 #000, 0 0 12px #000; }
+  #kills { position: absolute; right: 10px; top: 36px; font-size: 13px; color: #d8c8f0; text-shadow: 2px 2px 0 #000; }
+  #items { position: absolute; left: 8px; top: 16px; display: grid; grid-template-columns: repeat(6, 34px); gap: 3px; }
+  #items .it { position: relative; width: 34px; height: 34px; background: #140e24cc; border: 1px solid #3a2e5a; display: grid; place-items: center; }
+  #items .it.w { border-color: #6a5aa0; }
+  #items .it.e { border-color: #ffc040; box-shadow: 0 0 8px #ffc04080; }
+  #items .it b { position: absolute; right: 1px; bottom: -1px; font-size: 10px; font-weight: normal; color: #fff; text-shadow: 1px 1px 0 #000; }
+  #boss { position: absolute; left: 50%; top: 46px; transform: translateX(-50%); width: min(520px, 70vw); text-align: center; display: none; }
+  #boss.on { display: block; }
+  #boss .n { font-size: 14px; color: #ffb0c0; text-shadow: 2px 2px 0 #000; margin-bottom: 3px; letter-spacing: .1em; }
+  #boss .b { height: 8px; background: #2a0a14; border: 2px solid #000; }
+  #boss .b i { display: block; height: 100%; width: 100%; background: linear-gradient(#ff6a7a, #b01830); }
+  #toast { position: absolute; left: 0; right: 0; top: 27%; text-align: center; font-size: clamp(22px, 4vw, 40px); font-weight: 800; letter-spacing: .12em; opacity: 0; transition: opacity .3s;
+    color: #ff5a6a; text-shadow: 3px 3px 0 #2a0610, 0 0 24px #000; }
+  #toast.on { opacity: 1; }
+  #toast.gold { color: #ffd060; text-shadow: 3px 3px 0 #4a2a00, 0 0 24px #000; }
+  #hint { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); font-size: 12px; color: #8a7ab0; text-shadow: 1px 1px 0 #000; transition: opacity 1s; }
+
+  .ov { position: fixed; inset: 0; display: none; place-items: center; z-index: 10; background: radial-gradient(#0c0818cc, #04020aee); }
+  .ov.on { display: grid; }
+  .panel { text-align: center; max-width: min(860px, 94vw); }
+  h1 { font-size: clamp(40px, 8vw, 78px); margin: 0; letter-spacing: .08em; color: #fff; text-shadow: 3px 3px 0 #e8383d, 6px 6px 0 #2a0c18, 0 0 40px #e8383d80; }
+  h2 { font-size: clamp(26px, 4vw, 40px); margin: 0 0 14px; letter-spacing: .1em; text-shadow: 3px 3px 0 #2a1848; }
+  .en { font-size: 13px; letter-spacing: .6em; color: #9ad8ff; margin: 8px 0 18px; }
+  .lead { color: #b8a8d8; font-size: 14px; line-height: 1.7; margin-bottom: 14px; }
+  button { font: inherit; color: #efe8ff; background: #1a1230; border: 2px solid #5a4a8a; padding: 9px 20px; margin: 4px; cursor: pointer; }
+  button:hover, button:focus { border-color: #ff5a6a; background: #2a1a44; outline: none; }
+  button.big { font-size: 20px; padding: 12px 38px; border-color: #e8383d; box-shadow: 0 0 16px #e8383d60; }
+  button:disabled { opacity: .35; cursor: default; }
+  .embers { color: #ffb050; font-size: 15px; margin: 8px 0; }
+
+  .chars { display: flex; gap: 10px; justify-content: center; margin: 6px 0 12px; flex-wrap: wrap; }
+  .char { width: 160px; padding: 10px 8px; background: #130d22; border: 2px solid #3a2e5a; cursor: pointer; }
+  .char.sel { border-color: #ff5a6a; box-shadow: 0 0 14px #ff5a6a60; }
+  .char.lock { opacity: .6; }
+  .char canvas { display: block; margin: 0 auto 6px; }
+  .char .nm { font-size: 18px; }
+  .char .tt { font-size: 12px; color: #9a8ac0; }
+  .char .ds { font-size: 11px; color: #c8b8e8; margin-top: 4px; min-height: 28px; }
+
+  .cards { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .card { width: 190px; min-height: 200px; padding: 14px 12px; background: linear-gradient(#1c1432, #120c22); border: 2px solid #4a3a7a; cursor: pointer; text-align: center; position: relative;
+    transform: translateY(14px); opacity: 0; animation: cardIn .28s ease-out forwards; }
+  .card:nth-child(2) { animation-delay: .06s; } .card:nth-child(3) { animation-delay: .12s; } .card:nth-child(4) { animation-delay: .18s; }
+  @keyframes cardIn { to { transform: none; opacity: 1; } }
+  .card:hover, .card.focus { border-color: #7af0ff; box-shadow: 0 0 18px #4ad0ff70; transform: translateY(-3px); }
+  .card .new { position: absolute; left: 8px; top: 6px; font-size: 11px; color: #ffd060; }
+  .card .key { position: absolute; right: 8px; top: 6px; font-size: 11px; color: #6a5a9a; }
+  .card canvas { margin: 6px auto 8px; display: block; }
+  .card .nm { font-size: 19px; margin-bottom: 2px; }
+  .card .lvl { font-size: 12px; color: #7af0ff; margin-bottom: 8px; }
+  .card .tx { font-size: 13px; color: #d8ccf0; line-height: 1.5; }
+  .card .evo { font-size: 11px; color: #ffb050; margin-top: 8px; }
+  .card.weapon .nm { color: #ffe8c0; }
+
+  .chest { display: grid; gap: 8px; margin: 10px auto 16px; width: min(460px, 90vw); }
+  .chest .row { display: flex; gap: 12px; align-items: center; background: #160f28; border: 2px solid #5a4a2a; padding: 8px 12px; text-align: left; opacity: 0; animation: cardIn .3s forwards; }
+  .chest .row.evo { border-color: #ffc040; box-shadow: 0 0 20px #ffc04070; }
+  .chest .row .nm { font-size: 17px; color: #ffe8a0; } .chest .row .tx { font-size: 12px; color: #d8ccf0; }
+
+  .shop { display: grid; grid-template-columns: repeat(2, minmax(240px, 1fr)); gap: 8px; margin: 10px 0 14px; text-align: left; }
+  .shop .s { background: #140e24; border: 2px solid #3a2e5a; padding: 8px 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .shop .s .nm { font-size: 15px; } .shop .s .ds { font-size: 11px; color: #a898c8; }
+  .shop .s .pip { color: #ffb050; font-size: 11px; letter-spacing: 2px; }
+  .shop .s button { padding: 5px 10px; margin: 0; font-size: 13px; white-space: nowrap; }
+
+  .keys { display: grid; grid-template-columns: auto auto; gap: 3px 16px; text-align: left; font-size: 13px; margin: 12px auto 0; width: fit-content; color: #ccc; }
+  .keys b { color: #ffd060; font-weight: normal; }
+  .stats { display: grid; grid-template-columns: auto auto; gap: 3px 20px; width: fit-content; margin: 0 auto 14px; font-size: 15px; text-align: left; }
+  .stats i { font-style: normal; color: #ffd060; text-align: right; }
+  .dmg { width: min(420px, 90vw); margin: 0 auto 14px; font-size: 12px; text-align: left; }
+  .dmg div { display: flex; align-items: center; gap: 8px; margin: 2px 0; }
+  .dmg span { width: 90px; } .dmg em { font-style: normal; color: #aaa; width: 70px; text-align: right; }
+  .dmg u { flex: 1; height: 6px; background: #2a1e44; text-decoration: none; } .dmg u i { display: block; height: 100%; background: #e8383d; }
+  #err { position: fixed; left: 8px; bottom: 8px; right: 8px; color: #e66; font: 13px/1.5 system-ui, sans-serif; white-space: pre-wrap; z-index: 99; pointer-events: none; }
+  #back { position: fixed; right: 10px; bottom: 8px; font-size: 12px; z-index: 11; }
+  #back a { color: #6a5a8a; margin-left: 10px; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="view" width="480" height="270" tabindex="0" aria-label="게임 화면"></canvas></div>
+
+<div id="hud">
+  <div id="xp"><i></i></div>
+  <div id="items"></div>
+  <div id="time">00:00</div>
+  <div id="lv">Lv 1</div>
+  <div id="kills">처치 0</div>
+  <div id="boss"><div class="n"></div><div class="b"><i></i></div></div>
+  <div id="toast"></div>
+  <div id="hint">WASD 이동 · Space 구르기 · 마우스로 베는 방향 · Esc 멈춤</div>
+</div>
+
+<div id="title" class="ov on"><div class="panel">
+  <h1>천 번 베기</h1>
+  <div class="en">A THOUSAND CUTS</div>
+  <div class="lead">붉은 달이 뜬 밤, 잿빛 성채에 끝없는 무리가 밀려온다.<br>새벽까지 열 분. 베고, 주워 담고, 더 강해져라.</div>
+  <div class="chars" id="chars"></div>
+  <div class="embers" id="tEmbers"></div>
+  <div><button id="bStart" class="big">출정</button></div>
+  <div><button id="bShop">잿불 제단 (영구 강화)</button></div>
+  <div class="keys">
+    <b>이동</b><span>WASD / 방향키</span>
+    <b>구르기</b><span>Space 또는 Shift — 잠깐 무적</span>
+    <b>베는 방향</b><span>마우스 (가만두면 가까운 적을 노린다)</span>
+    <b>카드 고르기</b><span>1 · 2 · 3 · 4 또는 클릭</span>
+    <b>멈춤</b><span>Esc</span>
+  </div>
+</div></div>
+
+<div id="shop" class="ov"><div class="panel">
+  <h2>잿불 제단</h2>
+  <div class="embers" id="sEmbers"></div>
+  <div class="shop" id="shopList"></div>
+  <button id="bShopBack">돌아가기</button>
+</div></div>
+
+<div id="level" class="ov"><div class="panel">
+  <h2 id="lvTitle">레벨 업</h2>
+  <div class="cards" id="cards"></div>
+  <div style="margin-top:14px"><button id="bReroll">다시 뽑기</button></div>
+</div></div>
+
+<div id="chestOv" class="ov"><div class="panel">
+  <h2 style="color:#ffd060">보물 상자</h2>
+  <div class="chest" id="chestList"></div>
+  <button id="bChest" class="big">받기</button>
+</div></div>
+
+<div id="victory" class="ov"><div class="panel">
+  <h2 style="color:#ffe8a0">새벽이 왔다</h2>
+  <div class="lead">달그림자 여왕이 쓰러졌다. 그래도 무리는 멈추지 않는다.</div>
+  <button id="bOn" class="big">계속 싸우기</button><br><button id="bEnd">여기서 끝내기</button>
+</div></div>
+
+<div id="pause" class="ov"><div class="panel">
+  <h2>멈춤</h2>
+  <div class="stats" id="pStats"></div>
+  <button id="bResume" class="big">계속</button><br><button id="bQuit">포기하고 나가기</button>
+</div></div>
+
+<div id="result" class="ov"><div class="panel">
+  <h2 id="rTitle"></h2>
+  <div class="stats" id="rStats"></div>
+  <div class="dmg" id="rDmg"></div>
+  <button id="rRetry" class="big">다시 출정</button><br><button id="rHome">처음으로</button>
+</div></div>
+
+<div id="back"><a href="../">검 한 자루</a><a href="../beat/">박자 주먹</a></div>
+<pre id="err"></pre>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

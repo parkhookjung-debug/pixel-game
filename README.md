@@ -49,6 +49,13 @@
 곡은 무대마다 WebAudio로 그 자리에서 만든다. Canvas 2D라 WebGL이 안 되는 기기에서도 돈다.
 플레이: https://parkhookjung-debug.github.io/pixel-game/beat/ · 기획: [beat/DESIGN.md](beat/DESIGN.md) · 점검: `node tools/test-beat.mjs`
 
+## 천 번 베기 — A THOUSAND CUTS (`horde/`)
+
+세 번째 게임. 호드 서바이벌: 끝없이 밀려오는 무리를 베고, 보석으로 레벨을 올려 무기 7종(진화 7종)과 강화 10종을 쌓는다.
+10분을 버티면 달그림자 여왕, 베면 승리하고 무한 모드로 이어진다. 판이 끝나면 잿불로 영구 강화·캐릭터 풀기.
+어두운 밤 도트 위에 빛 버퍼·번짐·파티클을 얹는다(Canvas 2D, 480x270).
+플레이: https://parkhookjung-debug.github.io/pixel-game/horde/ · 기획: [horde/DESIGN.md](horde/DESIGN.md) · 점검: `node tools/test-horde.mjs`
+
 ## 실행
 
 정적 파일뿐이라 아무 정적 서버로 연다 (ES 모듈이라 `file://`로는 안 된다).
