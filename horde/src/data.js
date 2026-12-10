@@ -89,6 +89,8 @@ export const META = {
   reroll: { name: '다시 뽑기', max: 3, cost: 80, desc: '레벨업 카드 다시 뽑기 +1회' },
   luck: { name: '행운', max: 1, cost: 300, desc: '레벨업 카드 4장' },
   revive: { name: '되살아남', max: 1, cost: 400, desc: '한 번 쓰러져도 일어난다' },
+  banish: { name: '끊어내기', max: 3, cost: 60, desc: '레벨업 카드 추방 +1회' },
+  ult: { name: '기력', max: 3, cost: 70, desc: '궁극기 기력이 10% 빨리 찬다' },
 };
 
 export const ENEMIES = {
@@ -135,4 +137,78 @@ export const EVENTS = [
 export const GOAL = 600; // 10분: 여왕이 나온다. 여왕을 베면 승리
 
 // 다음 레벨까지 필요한 경험치
-export const xpNeed = (l) => Math.floor(5 + (l - 1) * 7 + Math.max(0, l - 20) * 6 + Math.max(0, l - 40) * 10);
+export const xpNeed = (l) => Math.floor(5 + (l - 1) * 7 + Math.max(0, l - 20) * 9 + Math.max(0, l - 40) * 20);
+
+// ── 같은 장르에서 가져온 시스템 ──
+// 저주(강화): 적이 많고 세지는 대신 경험치·잿불이 는다
+PASSIVES.curse = { name: '저주', max: 5, desc: '적 수·체력·속도 +10%, 경험치 +12%, 잿불 +15%' };
+
+// 카드 등급: 가진 것을 올리는 카드는 등급이 붙어 한 번에 여러 레벨이 오른다
+export const RARITY = [
+  { id: 'common', name: '', lv: 1, w: 84 },
+  { id: 'rare', name: '희귀', lv: 2, w: 13 },
+  { id: 'legend', name: '전설', lv: 3, w: 3 },
+];
+
+// 비전: 시작할 때 하나, 종지기를 쓰러뜨리면 하나 더. 판 전체 규칙을 바꾼다
+export const ARCANA = {
+  bloodmoon: { name: '피의 달', desc: '처치할 때마다 체력 0.3 회복. 최대 체력 -20%' },
+  storm: { name: '폭풍의 눈', desc: '치명타가 터지면 그 자리가 작게 폭발한다 (피해 60%)' },
+  greed: { name: '탐욕', desc: '경험치 ×1.5. 적이 30% 더 나온다' },
+  rift: { name: '시간 균열', desc: '모든 재사용 대기 -18%. 이동 속도 -8%' },
+  giant: { name: '거인의 뼈', desc: '모든 범위 +40%. 재사용 대기 +10%' },
+  ember: { name: '잔불의 맹세', desc: '구르면 지나간 길이 불탄다. 구르기 대기 -35%' },
+  echo: { name: '메아리', desc: '모든 무기 횟수 +1. 받는 피해 +30%' },
+  frostheart: { name: '서리의 심장', desc: '맞으면 둘레가 얼어붙는다 (3초마다)' },
+  execute: { name: '처형자', desc: '체력 15% 아래로 떨어진 적은 바로 쓰러진다 (보스 제외)' },
+  star: { name: '끌어당기는 별', desc: '줍는 거리 ×2. 보석 경험치 +20%' },
+};
+
+// 무기 특화: 무기가 4레벨이 되면 둘 중 하나를 고르는 카드가 나온다 (진화·합체 뒤에도 남는다)
+export const SPECS = {
+  blade: { a: { name: '양날', desc: '벨 때마다 등 뒤도 함께 벤다 (피해 70%)' }, b: { name: '처형 베기', desc: '체력이 절반 아래인 적에게 피해 +80%' } },
+  orbit: { a: { name: '넓은 궤도', desc: '도는 반경 +40%, 검 크기 +30%' }, b: { name: '칼바람', desc: '두 배 빠르게 돌고 피해 +25%' } },
+  knife: { a: { name: '부채 던지기', desc: '던질 때마다 양옆으로 한 자루씩 더 (피해 60%)' }, b: { name: '튕김', desc: '맞히면 가까운 적에게 두 번 튕긴다' } },
+  bolt: { a: { name: '감전', desc: '맞은 적이 0.8초 굳는다' }, b: { name: '연쇄 폭주', desc: '연쇄 +2, 연쇄 피해 감소 없음' } },
+  aura: { a: { name: '불씨', desc: '고리 안에서 죽은 적이 터져 불씨를 뿌린다' }, b: { name: '열기', desc: '둔화 +25%, 피해 +40%' } },
+  frost: { a: { name: '얼음 가시', desc: '터질 때 얼음 가시 8개가 사방으로 날아간다' }, b: { name: '깊은 겨울', desc: '얼림 +1초, 범위 +25%' } },
+  scythe: { a: { name: '쌍낫', desc: '낫 +1' }, b: { name: '흡혈 낫', desc: '낫이 벨 때마다 체력 0.2 회복' } },
+};
+// 진화·합체한 무기가 어느 무기의 특화를 이어받는지
+export const FAMILY = { blade: 'blade', moon: 'blade', frostmoon: 'blade', orbit: 'orbit', orbit2: 'orbit', sunwheel: 'orbit', knife: 'knife', knife2: 'knife', thunderknife: 'knife', bolt: 'bolt', bolt2: 'bolt', aura: 'aura', aura2: 'aura', frost: 'frost', frost2: 'frost', scythe: 'scythe', scythe2: 'scythe' };
+
+// 합체: 최대 레벨(또는 진화한) 무기 둘을 가진 채 보물 상자를 열면 하나로 합쳐지고 칸이 빈다
+export const FUSIONS = [
+  { a: ['blade', 'moon'], b: ['frost', 'frost2'], to: 'frostmoon' },
+  { a: ['knife', 'knife2'], b: ['bolt', 'bolt2'], to: 'thunderknife' },
+  { a: ['orbit', 'orbit2'], b: ['aura', 'aura2'], to: 'sunwheel' },
+];
+WEAPONS.frostmoon = { name: '빙월참', evolved: true, fused: true, desc: '베인 적이 얼고, 마지막 일격마다 얼음 초승달이 사방으로 난다.', base: { dmg: 52, cd: 0.85, area: 1.7, n: 4, range: 48, frz: 1.2 } };
+WEAPONS.thunderknife = { name: '뇌전비수', evolved: true, fused: true, desc: '쏟아지는 비수가 맞힐 때마다 벼락이 근처 적으로 번진다.', base: { dmg: 26, cd: 0.2, n: 2, pierce: 3, spd: 1.4, chain: 3 } };
+WEAPONS.sunwheel = { name: '불꽃 윤무', evolved: true, fused: true, desc: '불타는 검들이 쉬지 않고 돌고, 둘레가 함께 불탄다.', base: { dmg: 30, cd: 0.4, dur: 1e9, n: 8, area: 1.6, spd: 1.7, slow: 0.4 } };
+
+// 궁극기: 처치로 기력을 모아 Q(또는 E)로 터뜨린다
+export const ULTS = {
+  hwi: { name: '천 번 베기', desc: '1.6초 동안 화면의 적을 수없이 벤다. 그동안 무적' },
+  yeon: { name: '비수 폭풍', desc: '1.2초 동안 사방으로 비수 90자루' },
+  muhon: { name: '사신강림', desc: '거대한 낫 여덟 자루가 나선을 그리며 휩쓴다' },
+};
+export const ULT_NEED = 150; // 처치 1 = 1, 정예 15, 보스 60
+
+// 정예 변이
+export const AFFIX = {
+  swift: { name: '신속', col: '#7affe0' },
+  split: { name: '분열', col: '#c080ff' },
+  shield: { name: '보호막', col: '#80b0ff' },
+  frenzy: { name: '광폭', col: '#ff5040' },
+};
+
+// 핏빛 달: 이기면 한 단계씩 열린다. 단계마다 쌓인다. 잿불 ×(1 + 0.25×단계)
+export const HEAT = [
+  { name: '보통', desc: '' },
+  { name: '핏빛 달 I', desc: '적 체력 +25%' },
+  { name: '핏빛 달 II', desc: '적 속도 +12%' },
+  { name: '핏빛 달 III', desc: '정예가 두 배로 자주' },
+  { name: '핏빛 달 IV', desc: '적 공격력 +30%' },
+  { name: '핏빛 달 V', desc: '보스가 처음부터 격노' },
+];

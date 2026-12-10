@@ -90,6 +90,30 @@
   .dmg div { display: flex; align-items: center; gap: 8px; margin: 2px 0; }
   .dmg span { width: 90px; } .dmg em { font-style: normal; color: #aaa; width: 70px; text-align: right; }
   .dmg u { flex: 1; height: 6px; background: #2a1e44; text-decoration: none; } .dmg u i { display: block; height: 100%; background: #e8383d; }
+  #ult { position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%); width: min(300px, 50vw); text-align: center; }
+  #ult .b { height: 7px; background: #1a0c1a; border: 2px solid #000; }
+  #ult .b i { display: block; height: 100%; width: 0; background: linear-gradient(#ff8a9a, #c01838); }
+  #ult .n { font-size: 12px; color: #b89ab0; text-shadow: 1px 1px 0 #000; margin-bottom: 2px; }
+  #ult.full .n { color: #fff; animation: pulse .6s infinite alternate; } #ult.full .b { box-shadow: 0 0 12px #ff3050; }
+  @keyframes pulse { to { color: #ff8a9a; } }
+  #gold { position: absolute; right: 10px; top: 54px; font-size: 13px; color: #d0dcf0; text-shadow: 2px 2px 0 #000; }
+  #tags { position: absolute; left: 8px; top: 92px; font-size: 11px; color: #c8a8ff; text-shadow: 1px 1px 0 #000; line-height: 1.6; }
+  #tags .buff { color: #60f0ff; } #tags .heat { color: #ff6a7a; }
+  .card.rare { border-color: #4a9aff; box-shadow: 0 0 14px #4a9aff60; } .card.rare .rr { color: #6ab0ff; }
+  .card.legend { border-color: #ffb030; box-shadow: 0 0 22px #ffb03080; background: linear-gradient(#2a1c10, #140c08); } .card.legend .rr { color: #ffc040; }
+  .card.spec { border-color: #c070ff; } .card.spec .nm { color: #e0b8ff; } .card.arcana { border-color: #8a60e0; min-height: 170px; }
+  .card .rr { position: absolute; left: 0; right: 0; bottom: 8px; font-size: 12px; letter-spacing: .3em; }
+  .card .ban { position: absolute; right: 6px; bottom: 6px; font-size: 11px; padding: 2px 6px; margin: 0; border-width: 1px; color: #c89aa8; }
+  .shopl { display: grid; gap: 8px; width: min(520px, 92vw); margin: 0 auto 14px; }
+  .shopl .row { display: flex; gap: 12px; align-items: center; background: #160f28; border: 2px solid #4a3a6a; padding: 8px 12px; text-align: left; }
+  .shopl .row.sold { opacity: .35; } .shopl .row .nm { font-size: 16px; } .shopl .row .tx { font-size: 12px; color: #c8bce0; } .shopl .row > div { flex: 1; }
+  .shopl button { margin: 0; white-space: nowrap; }
+  .heat { margin: 4px 0 8px; font-size: 13px; } .heat button { padding: 4px 10px; font-size: 13px; margin: 2px; } .heat button.sel { border-color: #ff5a6a; color: #ff9aa8; }
+  .achl { display: grid; grid-template-columns: repeat(2, minmax(240px, 1fr)); gap: 6px; text-align: left; margin-bottom: 14px; }
+  .achl div { background: #140e24; border: 2px solid #2a2244; padding: 6px 10px; font-size: 12px; color: #8a7ab0; }
+  .achl div.got { border-color: #ffb050; color: #efe8ff; } .achl b { display: block; font-size: 14px; font-weight: normal; } .achl i { font-style: normal; color: #ffb050; float: right; }
+  #achToast { position: fixed; right: 12px; bottom: 40px; z-index: 20; background: #1a1230; border: 2px solid #ffb050; padding: 8px 14px; font-size: 13px; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  #achToast.on { opacity: 1; }
   #err { position: fixed; left: 8px; bottom: 8px; right: 8px; color: #e66; font: 13px/1.5 system-ui, sans-serif; white-space: pre-wrap; z-index: 99; pointer-events: none; }
   #back { position: fixed; right: 10px; bottom: 8px; font-size: 12px; z-index: 11; }
   #back a { color: #6a5a8a; margin-left: 10px; }
@@ -106,7 +130,10 @@
   <div id="kills">처치 0</div>
   <div id="boss"><div class="n"></div><div class="b"><i></i></div></div>
   <div id="toast"></div>
-  <div id="hint">WASD 이동 · Space 구르기 · 마우스로 베는 방향 · Esc 멈춤</div>
+  <div id="gold">은전 0</div>
+  <div id="tags"></div>
+  <div id="ult"><div class="n"></div><div class="b"><i></i></div></div>
+  <div id="hint">WASD 이동 · Space 구르기 · Q 궁극기 · 마우스로 베는 방향 · Esc 멈춤</div>
 </div>
 
 <div id="title" class="ov on"><div class="panel">
@@ -114,12 +141,14 @@
   <div class="en">A THOUSAND CUTS</div>
   <div class="lead">붉은 달이 뜬 밤, 잿빛 성채에 끝없는 무리가 밀려온다.<br>새벽까지 열 분. 베고, 주워 담고, 더 강해져라.</div>
   <div class="chars" id="chars"></div>
+  <div class="heat" id="heat"></div>
   <div class="embers" id="tEmbers"></div>
   <div><button id="bStart" class="big">출정</button></div>
-  <div><button id="bShop">잿불 제단 (영구 강화)</button></div>
+  <div><button id="bShop">잿불 제단 (영구 강화)</button><button id="bAch">업적</button></div>
   <div class="keys">
     <b>이동</b><span>WASD / 방향키</span>
     <b>구르기</b><span>Space 또는 Shift — 잠깐 무적</span>
+    <b>궁극기</b><span>Q 또는 E — 처치로 기력이 차면</span>
     <b>베는 방향</b><span>마우스 (가만두면 가까운 적을 노린다)</span>
     <b>카드 고르기</b><span>1 · 2 · 3 · 4 또는 클릭</span>
     <b>멈춤</b><span>Esc</span>
@@ -136,7 +165,7 @@
 <div id="level" class="ov"><div class="panel">
   <h2 id="lvTitle">레벨 업</h2>
   <div class="cards" id="cards"></div>
-  <div style="margin-top:14px"><button id="bReroll">다시 뽑기</button></div>
+  <div style="margin-top:14px"><button id="bReroll">다시 뽑기</button><button id="bSkip">건너뛰기 (체력 10)</button></div>
 </div></div>
 
 <div id="chestOv" class="ov"><div class="panel">
@@ -144,6 +173,21 @@
   <div class="chest" id="chestList"></div>
   <button id="bChest" class="big">받기</button>
 </div></div>
+
+<div id="shopOv" class="ov"><div class="panel">
+  <h2 style="color:#ffc870">떠돌이 상인</h2>
+  <div class="lead">"은전만 있으면 뭐든지 내주지."</div>
+  <div class="embers" id="shGold"></div>
+  <div class="shopl" id="shopItems"></div>
+  <button id="bShopLeave" class="big">떠나기</button>
+</div></div>
+
+<div id="ach" class="ov"><div class="panel">
+  <h2>업적</h2>
+  <div class="achl" id="achList"></div>
+  <button id="bAchBack">돌아가기</button>
+</div></div>
+<div id="achToast"></div>
 
 <div id="victory" class="ov"><div class="panel">
   <h2 style="color:#ffe8a0">새벽이 왔다</h2>

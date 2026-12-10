@@ -1,6 +1,7 @@
 // 천 번 베기 — 그리기. 480x270 낮은 해상도에 그리고, 빛 버퍼를 곱한 뒤 빛나는 것(베기·눈·보석·불꽃)을 따로 얹고 번짐(bloom)을 더한다.
 // sim의 g를 읽기만 한다. g.ev는 main이 넘겨 주고 여기서 파티클로 바뀐다.
-import { canvas, heroFrames, SCARF, enemyFrames, pickArt, propArt } from './art.js';
+import { canvas, heroFrames, SCARF, enemyFrames, pickArt, propArt, npcArt } from './art.js';
+import { AFFIX } from './data.js';
 
 export const W = 480, H = 270;
 const TAU = Math.PI * 2;
@@ -167,6 +168,10 @@ export function makeRenderer(view, char) {
           for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU; part({ emis: true, x: e.x, y: e.y, z: 4, vx: Math.cos(a) * 60, vy: Math.sin(a) * 40, vz: 20, g: 0, life: 0.35, col: e.what === 'chest' ? '#ffe070' : '#ffffff', s: 1, drag: 5 }); }
           break;
         case 'revive': st.flash = 0.8; break;
+        case 'ult': st.flash = 0.5; break;
+        case 'execute': for (let i = 0; i < 6; i++) part({ emis: true, x: e.x, y: e.y, z: 6, vx: (R() - 0.5) * 120, vy: (R() - 0.5) * 80, vz: 30, g: 60, life: 0.3, col: '#ff3040', s: 1, drag: 4 }); break;
+        case 'shieldbreak': for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU; part({ emis: true, x: e.x, y: e.y, z: 8, vx: Math.cos(a) * 70, vy: Math.sin(a) * 50, vz: 20, g: 40, life: 0.4, col: '#c0d8ff', s: 1, drag: 3 }); } break;
+        case 'shrine': case 'trialdone': st.flash = 0.25; for (let i = 0; i < 40; i++) { const a = R() * TAU, sp = 30 + R() * 90; part({ emis: true, x: e.x, y: e.y, z: 10, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.6, vz: 30 + R() * 60, g: 30, life: 0.6 + R() * 0.5, col: e.what === 'spring' ? '#60f0ff' : '#ff8090', s: 1, drag: 2 }); } break;
       }
     }
   }
@@ -197,7 +202,7 @@ export function makeRenderer(view, char) {
       pts.push([cx + Math.cos(a) * ro, cy + Math.sin(a) * ro * 0.8]); inn.push([cx + Math.cos(a) * ri, cy + Math.sin(a) * ri * 0.8]);
     }
     const fade = p > 0.6 ? 1 - (p - 0.6) / 0.4 : 1;
-    const layers = f.evo ? [['#7aa0ff', 1], ['#dfe8ff', 0.55], ['#ffffff', 0.25]] : f.heavy ? [['#ff7a4a', 1], ['#ffe0b0', 0.55], ['#ffffff', 0.25]] : [['#6ac8ff', 1], ['#d8f4ff', 0.55], ['#ffffff', 0.22]];
+    const layers = f.ult ? [['#ff3a4a', 1], ['#ffd0d0', 0.5], ['#ffffff', 0.25]] : f.ice ? [['#60e0ff', 1], ['#d8faff', 0.55], ['#ffffff', 0.25]] : f.evo ? [['#7aa0ff', 1], ['#dfe8ff', 0.55], ['#ffffff', 0.25]] : f.heavy ? [['#ff7a4a', 1], ['#ffe0b0', 0.55], ['#ffffff', 0.25]] : [['#6ac8ff', 1], ['#d8f4ff', 0.55], ['#ffffff', 0.22]];
     for (const [col, w] of layers) {
       ctx.globalAlpha = fade * (w === 1 ? 0.75 : 1);
       ctx.fillStyle = col; ctx.beginPath();
@@ -263,6 +268,21 @@ export function makeRenderer(view, char) {
       L(q.x, q.y - 4, q.k === 'chest' ? 34 : 20, q.k === 'chest' ? '#ffd070' : '#c0e8ff', 0.8);
     }
 
+    // 성소·상인
+    for (const sh of g.shrines) {
+      if (!onScreen(sh.x, sh.y, 30)) continue;
+      const a = npcArt(sh.k);
+      sx.fillStyle = 'rgba(6,4,14,0.45)'; sx.beginPath(); sx.ellipse(X(sh.x), Y(sh.y), 8, 3, 0, 0, TAU); sx.fill();
+      sx.drawImage(a.c, X(sh.x) - Math.floor(a.w / 2), Y(sh.y) - a.h + 1);
+      L(sh.x, sh.y - 8, sh.active ? 70 : 44, sh.k === 'spring' ? '#60f0ff' : '#ff4050', 0.7 + 0.2 * Math.sin(st.t * 3));
+    }
+    if (g.merchant) {
+      const m = g.merchant, a = npcArt('merchant'), bob = Math.sin(st.t * 2) > 0.7 ? -1 : 0;
+      sx.fillStyle = 'rgba(6,4,14,0.45)'; sx.beginPath(); sx.ellipse(X(m.x), Y(m.y), 7, 3, 0, 0, TAU); sx.fill();
+      sx.drawImage(a.c, X(m.x) - Math.floor(a.w / 2), Y(m.y) - a.h + 1 + bob);
+      L(m.x + 3, m.y - 4, 58 + Math.sin(st.t * 8) * 3, '#ffc870', 1);
+    }
+
     // 사람·적 (y 정렬)
     const list = [];
     for (const e of g.en) if (onScreen(e.x, e.y, 40)) list.push(e);
@@ -286,7 +306,7 @@ export function makeRenderer(view, char) {
       else if (e.type === 'bloat') L(e.x, e.y - 6, 22, '#a6ff5a', 0.5);
       else if (e.type === 'bell') L(e.x, e.y - 14, 60, '#7affe0', 0.6);
       else if (e.type === 'queen') L(e.x, e.y - 14, 80, '#b0c8ff', 0.8);
-      if (e.elite) L(e.x, e.y - 6, 32, '#ffd060', 0.6);
+      if (e.elite) L(e.x, e.y - 6, 32, e.affix ? AFFIX[e.affix].col : '#ffd060', 0.6);
     }
 
     // 조명 받는 파티클
@@ -375,10 +395,22 @@ export function makeRenderer(view, char) {
       else { ex.fillRect(x, y - 2, 1, 5); ex.fillRect(x - 1, y - 1, 3, 3); }
       ex.fillStyle = hi; ex.fillRect(x, y - 1, 1, 1);
     }
+    for (const sh of g.shrines) {
+      if (!onScreen(sh.x, sh.y, 30)) continue;
+      const a = npcArt(sh.k), col = sh.k === 'spring' ? '#60f0ff' : '#ff4050';
+      if (a.e) ex.drawImage(a.e, X(sh.x) - Math.floor(a.w / 2), Y(sh.y) - a.h + 1);
+      if (!sh.active) {
+        ex.globalAlpha = 0.35 + 0.2 * Math.sin(st.t * 4); ex.strokeStyle = col; ex.setLineDash([2, 2]);
+        ex.beginPath(); ex.ellipse(X(sh.x), Y(sh.y), 20, 12, 0, 0, TAU); ex.stroke(); ex.setLineDash([]);
+        if (sh.prog > 0) { ex.globalAlpha = 1; ex.lineWidth = 2; ex.beginPath(); ex.ellipse(X(sh.x), Y(sh.y), 20, 12, 0, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, sh.prog / 1.6)); ex.stroke(); ex.lineWidth = 1; }
+      } else if (sh.k === 'trial' && !sh.done) { ex.globalAlpha = 0.5 + 0.3 * Math.sin(st.t * 10); ex.strokeStyle = col; ex.beginPath(); ex.ellipse(X(sh.x), Y(sh.y), 14, 8, 0, 0, TAU); ex.stroke(); }
+      ex.globalAlpha = 1;
+    }
+    if (g.merchant) { const m = g.merchant, a = npcArt('merchant'); if (a.e) ex.drawImage(a.e, X(m.x) - Math.floor(a.w / 2), Y(m.y) - a.h + 1 + (Math.sin(st.t * 2) > 0.7 ? -1 : 0)); }
     // 눈·등불·정예 테두리·피격 번쩍임·얼음
     for (const o of emisDraw) {
       const { f, flip, dx, dy, w, h, e } = o;
-      if (e.elite) { ex.globalAlpha = 0.55 + 0.2 * Math.sin(st.t * 6); const tc = tint(f, '#ffc040', flip); for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ex.drawImage(tc, dx + a, dy + b, w, h); ex.globalAlpha = 1; ex.drawImage(flip ? f.cf : f.c, dx, dy, w, h); }
+      if (e.elite) { ex.globalAlpha = 0.55 + 0.2 * Math.sin(st.t * 6); const tc = tint(f, e.affix ? AFFIX[e.affix].col : '#ffc040', flip); for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ex.drawImage(tc, dx + a, dy + b, w, h); ex.globalAlpha = 1; ex.drawImage(flip ? f.cf : f.c, dx, dy, w, h); }
       if (f.e) ex.drawImage(flip ? f.ef : f.e, dx, dy, w, h);
       if (e.frz > 0) { ex.globalAlpha = 0.55; ex.drawImage(tint(f, '#9fe8ff', flip), dx, dy, w, h); }
       if (e.flash > 0) { ex.globalAlpha = Math.min(1, e.flash * 12); ex.drawImage(flip ? f.whf : f.wh, dx, dy, w, h); }
@@ -389,6 +421,7 @@ export function makeRenderer(view, char) {
     // 주인공 빛나는 부분 (잔상·피격)
     for (const d of st.ghosts) { ex.globalAlpha = d.a * 0.5; ex.drawImage(tint(d.f, scarfCol[0], d.flip), X(d.x) - Math.floor(d.f.w / 2), Y(d.y) - d.f.h + 1); }
     ex.globalAlpha = 1;
+    if (st.heroE && (g.ultT > 0 || g.buffT > 0)) { const o = st.heroE; ex.globalAlpha = 0.35 + 0.15 * Math.sin(st.t * 12); const tc = tint(o.f, g.ultT > 0 ? '#ff3040' : '#60f0ff', o.flip); for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ex.drawImage(tc, o.dx + a, o.dy + b); ex.globalAlpha = 1; ex.drawImage(o.flip ? o.f.cf : o.f.c, o.dx, o.dy); }
     if (st.heroE) { const o = st.heroE; if (o.f.e) ex.drawImage(o.flip ? o.f.ef : o.f.e, o.dx, o.dy); if (p.hurtT > 0) { ex.globalAlpha = Math.min(1, p.hurtT * 5); ex.drawImage(tint(o.f, '#ff4050', o.flip), o.dx, o.dy); ex.globalAlpha = 1; } }
     // 회전검
     if (p.orbit) {
@@ -406,7 +439,8 @@ export function makeRenderer(view, char) {
     for (const b of g.shots) {
       const x = X(b.x), y = Y(b.y) - 5;
       if (b.k === 'knife') { drawSword(ex, x - Math.cos(b.ang) * 3, y - Math.sin(b.ang) * 3, b.ang, 5, b.evo ? '#ffe8a0' : '#e8f4ff', '#c8a060'); if (R() < 0.5) part({ emis: true, x: b.x, y: b.y, z: 5, vx: 0, vy: 0, vz: 0, g: 0, life: 0.12, col: '#a0d8ff', s: 1, drag: 0 }); }
-      else if (b.k === 'crescent') slashShape(ex, { t: 0.09, life: 0.2, ang: b.ang, dir: 1, arc: 2.2, rad: b.r, spin: false, heavy: false, evo: true }, x - Math.cos(b.ang) * b.r * 0.6, y - Math.sin(b.ang) * b.r * 0.5);
+      else if (b.k === 'shard') { ex.fillStyle = '#d8faff'; ex.fillRect(x, y, 1, 1); ex.fillStyle = '#60e0ff'; ex.fillRect(Math.round(x - Math.cos(b.ang) * 2), Math.round(y - Math.sin(b.ang) * 2), 1, 1); ex.fillRect(Math.round(x - Math.cos(b.ang) * 3), Math.round(y - Math.sin(b.ang) * 3), 1, 1); }
+      else if (b.k === 'crescent') slashShape(ex, { t: 0.09, life: 0.2, ang: b.ang, dir: 1, arc: 2.2, rad: b.r, spin: false, heavy: false, evo: true, ice: b.ice }, x - Math.cos(b.ang) * b.r * 0.6, y - Math.sin(b.ang) * b.r * 0.5);
       else if (b.k === 'scythe') {
         const rr = b.r, a = b.spin;
         ex.fillStyle = b.evo ? '#d0a0ff' : '#a070f0'; ex.globalAlpha = 0.9;
@@ -439,6 +473,14 @@ export function makeRenderer(view, char) {
         }
         ex.lineWidth = 1;
         if (f.t < 0.02) for (let i = 0; i < 10; i++) { const a = R() * TAU; part({ emis: true, x: f.pts[0].x, y: f.pts[0].y, z: 2, vx: Math.cos(a) * 90, vy: Math.sin(a) * 50, vz: 40 * R(), g: 100, life: 0.3, col: '#fff0a0', s: 1, drag: 3 }); }
+      } else if (f.k === 'arc') {
+        for (let i = 1; i < f.pts.length; i++) {
+          const a = f.pts[i - 1], b = f.pts[i]; let px = a.x, py = a.y;
+          for (let s2 = 1; s2 <= 4; s2++) {
+            const nx = a.x + ((b.x - a.x) * s2) / 4 + (s2 < 4 ? (hash(s2 + i, Math.floor(st.t * 40)) - 0.5) * 8 : 0), ny = a.y + ((b.y - a.y) * s2) / 4 + (s2 < 4 ? (hash(i, s2 + Math.floor(st.t * 40)) - 0.5) * 8 : 0);
+            ex.strokeStyle = '#fff3a0'; ex.beginPath(); ex.moveTo(X(px), Y(py) - 4); ex.lineTo(X(nx), Y(ny) - 4); ex.stroke(); px = nx; py = ny;
+          }
+        }
       } else if (f.k === 'nova') {
         const r2 = f.r * Math.min(1, k2 * 2.5);
         ex.globalAlpha = (1 - k2) * 0.25; ex.fillStyle = '#9fe8ff'; ex.beginPath(); ex.ellipse(X(f.x), Y(f.y), r2, r2 * 0.7, 0, 0, TAU); ex.fill();
@@ -447,7 +489,7 @@ export function makeRenderer(view, char) {
         ex.globalAlpha = 1;
       } else if (f.k === 'boom') {
         const r2 = f.r * (0.4 + k2 * 0.8);
-        ex.globalAlpha = (1 - k2) * 0.6; ex.fillStyle = f.moon ? '#b0c0ff' : f.dust ? '#c0b8d0' : '#ffd070'; ex.beginPath(); ex.ellipse(X(f.x), Y(f.y), r2, r2 * 0.65, 0, 0, TAU); ex.fill();
+        ex.globalAlpha = (1 - k2) * 0.6; ex.fillStyle = f.moon ? '#b0c0ff' : f.dust ? '#c0b8d0' : f.spark ? '#ffe8a0' : '#ffd070'; ex.beginPath(); ex.ellipse(X(f.x), Y(f.y), r2, r2 * 0.65, 0, 0, TAU); ex.fill();
         ex.globalAlpha = 1 - k2; ex.strokeStyle = '#ffffff'; ex.beginPath(); ex.ellipse(X(f.x), Y(f.y), r2, r2 * 0.65, 0, 0, TAU); ex.stroke(); ex.globalAlpha = 1;
       }
     }
@@ -469,6 +511,24 @@ export function makeRenderer(view, char) {
 
     // ── 4. 덮개: 체력 막대·숫자·비네트 ──
     sx.drawImage(vign, 0, 0);
+    // 궁극기: 화면이 먹빛으로 가라앉고 붉은 테
+    if (g.ultT > 0) { sx.globalAlpha = Math.min(0.45, g.ultT); sx.fillStyle = '#12000a'; sx.fillRect(0, 0, W, H); sx.globalAlpha = 1; sx.drawImage(emi, 0, 0); sx.fillStyle = '#ff3040'; sx.fillRect(0, 0, W, 2); sx.fillRect(0, H - 2, W, 2); }
+    // 화면 밖 표시: 보스·상자·성소·상인
+    const marks = [];
+    for (const b of g.bosses) marks.push([b.x, b.y, '#ff4050', 3]);
+    for (const q of g.picks) if (q.k === 'chest') marks.push([q.x, q.y, '#ffd060', 2]);
+    for (const sh of g.shrines) if (!sh.active) marks.push([sh.x, sh.y, sh.k === 'spring' ? '#60f0ff' : '#ff7080', 2]);
+    if (g.merchant) marks.push([g.merchant.x, g.merchant.y, '#ffc870', 2]);
+    for (const [mx, my, col, sz] of marks) {
+      const vx = mx - cam.x, vy = my - cam.y;
+      if (Math.abs(vx) < W / 2 - 6 && Math.abs(vy) < H / 2 - 6) continue;
+      const k3 = Math.min((W / 2 - 10) / Math.abs(vx || 1e-6), (H / 2 - 10) / Math.abs(vy || 1e-6)), ax = W / 2 + vx * k3, ay = H / 2 + vy * k3, a = Math.atan2(vy, vx);
+      sx.save(); sx.translate(Math.round(ax), Math.round(ay)); sx.rotate(a);
+      sx.globalAlpha = 0.6 + 0.4 * Math.sin(st.t * 6); sx.fillStyle = '#0b0812';
+      sx.beginPath(); sx.moveTo(5 + sz, 0); sx.lineTo(-4, -4 - sz); sx.lineTo(-4, 4 + sz); sx.fill();
+      sx.fillStyle = col; sx.beginPath(); sx.moveTo(4 + sz, 0); sx.lineTo(-3, -3 - sz); sx.lineTo(-3, 3 + sz); sx.fill();
+      sx.restore(); sx.globalAlpha = 1;
+    }
     if (!g.over) {
       const bw = 16, hpk = Math.max(0, p.hp / g.P.maxHp), bx = X(p.x) - bw / 2, by = Y(p.y) + 4;
       sx.fillStyle = '#0b0812'; sx.fillRect(bx - 1, by - 1, bw + 2, 4);
@@ -476,7 +536,7 @@ export function makeRenderer(view, char) {
       sx.fillStyle = hpk < 0.3 && Math.sin(st.t * 12) > 0 ? '#ffffff' : '#ff3a4a'; sx.fillRect(bx, by, Math.ceil(bw * hpk), 2);
       if (p.dashCd > 0) { sx.fillStyle = '#5a6a90'; sx.fillRect(bx, by + 3, Math.ceil(bw * (1 - p.dashCd / 0.9)), 1); }
     }
-    for (const e of g.en) if (e.elite && onScreen(e.x, e.y)) { const bw = 18, bx = X(e.x) - 9, by = Y(e.y) - e.r * 2.4 - 6; sx.fillStyle = '#0b0812'; sx.fillRect(bx - 1, by - 1, bw + 2, 3); sx.fillStyle = '#ffc040'; sx.fillRect(bx, by, Math.ceil((bw * e.hp) / e.max), 1); }
+    for (const e of g.en) if (e.elite && onScreen(e.x, e.y)) { const bw = 18, bx = X(e.x) - 9, by = Y(e.y) - e.r * 2.4 - 6; sx.fillStyle = '#0b0812'; sx.fillRect(bx - 1, by - 1, bw + 2, 3); sx.fillStyle = e.affix ? AFFIX[e.affix].col : '#ffc040'; sx.fillRect(bx, by, Math.ceil((bw * Math.max(0, e.hp)) / e.max), 1); if (e.shield > 0) { sx.fillStyle = '#c0d8ff'; sx.fillRect(bx, by - 2, Math.ceil((bw * e.shield) / (e.max * 0.7)), 1); } }
     for (const n of st.nums) {
       const a = n.t < 0.5 ? 1 : 1 - (n.t - 0.5) / 0.3; if (a <= 0) continue;
       sx.globalAlpha = a; digits(sx, n.v, X(n.x), Y(n.y) - n.t * 14 - (n.crit ? 2 : 0), n.crit ? '#ffe040' : '#ffffff', n.crit ? '#a01020' : '#14101e');

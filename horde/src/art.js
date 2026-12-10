@@ -140,7 +140,20 @@ const PICK = {
   magnet: { pal: { r: '#e04050', R: '#ff8090', s: '#c8d0e0', S: '#ffffff' }, emis: '', rows: ['.rr.rr.', 'rRr.rRr', 'rr...rr', 'rr...rr', 'rr...rr', 'Sr...rS', 'ss...ss'] },
   bomb: { pal: { g: '#9ad0ff', G: '#e0f4ff', c: '#c8a060', b: '#3a6ab0' }, emis: 'gG', rows: ['..cc..', '..cc..', '.gGGg.', 'gGgggg', 'gGgbgg', 'ggbbbg', 'gggbgg', '.gggg.'] },
   coin: { pal: { o: '#ff8a2a', O: '#ffd060', y: '#fff4b0' }, emis: 'oOy', rows: ['.oOo.', 'oOyOo', 'OyyyO', 'oOyOo', '.oOo.'] },
+  silver: { pal: { s: '#a8b4c8', S: '#e8f0ff', d: '#6a7488' }, emis: '', rows: ['.sSs.', 'sSSds', 'sSdds', '.sdd.'] },
+  purse: { pal: { b: '#7a5a3a', B: '#a8805a', s: '#e8f0ff', c: '#c8a060' }, emis: '', rows: ['..cc..', '.bccb.', 'bBBbbb', 'bBsbbb', 'bBbbbb', '.bbbb.'] },
 };
+// 떠돌이 상인과 성소
+export const NPC = {
+  merchant: { pal: { h: '#4a3a5a', H: '#6a5a80', s: '#d8b090', e: '#1a1020', b: '#7a5a3a', B: '#a8805a', g: '#e8b64a', L: '#ffd070', l: '#fff6c0', c: '#3a3048', k: '#1a1420' }, emis: 'Ll', rows: [
+    '....hhhh.......', '...hHHhhh......', '..hHhhhhhh.....', '..hhsssshh.bb..', '..hhsesesh.bBb.', '...hssssh..bBb.', '..cccccccc.bbb.', '.ccCccccccbBBb.', '.cccgccccc.bbb.', 'scccgcccccs....', '.cccgccccc.g...', '.cccccccccLlL..', '..cc...cc.LLL..', '..kk...kk......'] },
+  trial: { pal: { s: '#5a5e72', S: '#8a90a8', d: '#3a3e4e', R: '#ff4050', r: '#ff9a9a' }, emis: 'Rr', rows: [
+    '...ssss...', '..sSSSSs..', '.sSssssds.', '.sSsRRsds.', '.sSRrrRds.', '.sSsRRsds.', '.sSssssds.', '.sSsRssds.', '.sSRrRsds.', '.sSsRssds.', '.sSssssds.', 'ssSssssdss', 'dddddddddd'] },
+  spring: { pal: { s: '#5a6a72', S: '#8aa8b0', d: '#3a4a4e', C: '#60f0ff', c: '#c0ffff', w: '#3a8ac0' }, emis: 'Cc', rows: [
+    '....cC....', '...CccC...', '....cC....', '..........', 'sSSSSSSSSs', 'sCwwwwwwCd', 'swCcwwcCwd', 'sSSSSSSSdd', '.sSsssssd.', '.sSsssssd.', 'ssSssssdds', 'dddddddddd'] },
+};
+const npcCache = {};
+export function npcArt(k) { if (!npcCache[k]) { const a = NPC[k]; npcCache[k] = build(a.rows, a.pal, { emis: a.emis }); } return npcCache[k]; }
 const pickCache = {};
 export function pickArt(k) { if (!pickCache[k]) { const a = PICK[k]; pickCache[k] = build(a.rows, a.pal, { emis: a.emis }); } return pickCache[k]; }
 
@@ -186,6 +199,13 @@ export const ICONS = {
   armor: ['.ssssssss.', 'sSSSSSSSSs', 'sSSScSSSSs', 'sSSCCCSSSs', 'sSSScSSSSs', '.sSSSSSSs.', '.sSSSSSSs.', '..sSSSSs..', '...sSSs...', '....ss....'],
   growth: ['....N.....', '...NnN....', '..NnnnN...', '...NnN.n..', '....n.nNn.', '....nnNn..', '....n.....', '..cccccc..', '..cCCCCc..', '...cccc...'],
   heal: ['..........', '...nnN....', '..nNnnN...', '...bbb....', '..bCCCb...', '.bCrrCCb..', '.bCrrrCb..', '..bCCCb...', '...bbb....', '..........'],
+  curse: ['..........', '..kkkkkk..', '.kSSSSSSk.', 'kSSmSSmSSk', 'kSmmSSmmSk', 'kSSSSSSSSk', '.kSSkkSSk.', '..kSSSSk..', '..kSkSkSk.', '...k.k.k..'],
+  frostmoon: ['...iiii...', '.ii....w..', 'i......wW.', 'i.....wIw.', 'i....wIw..', 'i.g.wIw...', '.i.gIw....', '..ibg.....', '..b.ig....', '.b....ii..'],
+  thunderknife: ['.....y.ww.', '....y.wWw.', '...yywWw..', '..yy.Ww...', '...yWw....', '..yWwy....', '..ggyy....', '.bg.y.....', 'bb.y......', '..........'],
+  sunwheel: ['..oOyOo...', '.oW...Wo..', 'oW.oooo.Wo', 'o.oOyyOo.o', 'O.oyYYyo.O', 'O.oyYYyo.O', 'o.oOyyOo.o', 'oW.oooo.Wo', '.oW...Wo..', '..oOyOo...'],
+  arcana: ['.vvvvvvvv.', 'vVVVVVVVVv', 'vV..yy..Vv', 'vV.yYYy.Vv', 'vVyYYYYyVv', 'vV.yYYy.Vv', 'vV..yy..Vv', 'vV......Vv', 'vVVVVVVVVv', '.vvvvvvvv.'],
+  chest: ['..........', '.bbbbbbbb.', 'bCCCCCCCCb', 'bCbbbbbbCb', 'yyyyYyyyyy', 'bbbbyYybbb', 'bCCCyyyCCb', 'bCbbbbbbCb', 'bbbbbbbbbb', '..........'],
+  charm: ['....rr....', '...rRRr...', '..wwwwww..', '..wkwwkw..', '..wwkkww..', '..wkwwkw..', '..wwwwww..', '..wwkkww..', '..wwwwww..', '...r..r...'],
   gold: ['..........', '...oOOo...', '..oOyyOo..', '.oOyYYyOo.', '.OyYYYYyO.', '.oOyYYyOo.', '..oOyyOo..', '...oOOo...', '..........', '..........'],
 };
 const ICON_COL = { ...IC, b: '#8a5a32', r: '#e8383d', R: '#ff9a8a', y: '#ffe14a' };
