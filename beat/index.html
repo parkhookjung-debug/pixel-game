@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>박자 주먹 — BEAT KNUCKLE</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #07040e; overflow: hidden; color: #f2eaff;
+    font-family: "Galmuri11", "DungGeunMo", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; }
+  #wrap { position: fixed; inset: 0; display: grid; place-items: center; }
+  canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; outline: none; }
+  .ov { position: fixed; inset: 0; display: none; place-items: center; z-index: 10; background: #07040ecc; }
+  .ov.on { display: grid; }
+  .panel { text-align: center; max-width: min(560px, 92vw); }
+  h1 { font-size: clamp(34px, 7vw, 64px); margin: 0; letter-spacing: .06em; color: #ff4fa3;
+    text-shadow: 3px 3px 0 #7b3cff, 6px 6px 0 #0b0614; }
+  .en { font-size: 14px; letter-spacing: .5em; color: #3de0ff; margin: 6px 0 18px; }
+  .lead { color: #c8b4ff; font-size: 14px; line-height: 1.7; margin-bottom: 18px; }
+  button { font: inherit; color: #f2eaff; background: #1c1030; border: 2px solid #7b3cff; padding: 9px 20px; margin: 4px; cursor: pointer; }
+  button:hover, button:focus { border-color: #ff4fa3; background: #2a1848; outline: none; }
+  button.big { font-size: 20px; padding: 12px 34px; border-color: #ff4fa3; box-shadow: 0 0 14px #ff4fa380; }
+  button:disabled { opacity: .35; cursor: default; }
+  .keys { display: grid; grid-template-columns: auto auto; gap: 4px 16px; text-align: left; font-size: 13px; margin: 16px auto 0; width: fit-content; color: #ddd; }
+  .keys b { color: #ffd23a; font-weight: normal; }
+  .combos { font-size: 12px; color: #aaa; margin-top: 12px; line-height: 1.8; }
+  .combos span { color: #3de0ff; }
+  #banner { position: fixed; left: 0; right: 0; top: 24%; text-align: center; pointer-events: none; z-index: 5; opacity: 0; transition: opacity .25s; }
+  #banner.on { opacity: 1; }
+  #banner .t { font-size: clamp(26px, 5vw, 52px); font-weight: 800; letter-spacing: .06em; text-shadow: 3px 3px 0 #7b3cff, 0 0 20px #000; }
+  #banner .t.red { color: #ff5a6a; text-shadow: 3px 3px 0 #3a0a14, 0 0 20px #000; }
+  #banner .s { font-size: clamp(13px, 1.8vw, 18px); color: #ddd; margin-top: 6px; text-shadow: 2px 2px 0 #000; }
+  #call { position: fixed; left: 50%; top: 36%; transform: translateX(-50%); pointer-events: none; z-index: 5; font-size: clamp(16px, 2.6vw, 26px);
+    color: #ffd23a; text-shadow: 2px 2px 0 #7b3cff, 0 0 12px #000; opacity: 0; white-space: nowrap; }
+  #call.on { animation: call .9s ease-out; }
+  @keyframes call { 0% { opacity: 1; transform: translate(-50%, 10px) scale(1.4); } 20% { transform: translate(-50%, 0) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -12px); } }
+  #bossName { position: fixed; left: 50%; transform: translateX(-50%); pointer-events: none; z-index: 4; font-size: 13px; color: #ffb0bc; text-shadow: 1px 1px 0 #000; display: none; }
+  .rank { font-size: 96px; font-weight: 900; line-height: 1; margin: 10px 0; text-shadow: 4px 4px 0 #7b3cff; }
+  .stats { display: grid; grid-template-columns: auto auto; gap: 3px 18px; width: fit-content; margin: 0 auto 16px; font-size: 14px; text-align: left; }
+  .stats i { font-style: normal; color: #ffd23a; text-align: right; }
+  #cal .big { font-size: 42px; color: #ffd23a; margin: 12px 0; }
+  #err { position: fixed; left: 8px; bottom: 8px; right: 8px; color: #e66; font: 13px/1.5 system-ui, sans-serif; white-space: pre-wrap; z-index: 99; }
+  #back { position: fixed; right: 10px; bottom: 8px; font-size: 12px; color: #8a7ab0; z-index: 11; }
+  #back a { color: #8a7ab0; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="view" width="384" height="216" tabindex="0" aria-label="게임 화면"></canvas></div>
+<div id="banner"><div class="t"></div><div class="s"></div></div>
+<div id="call"></div>
+<div id="bossName"></div>
+
+<div id="title" class="ov on"><div class="panel">
+  <h1>박자 주먹</h1>
+  <div class="en">BEAT KNUCKLE</div>
+  <div class="lead">소음단이 도시의 박자를 훔쳤다.<br>리아는 헤드폰을 쓰고 장갑을 낀다. 박에 맞춰 때려야 맞는다.</div>
+  <div id="stages"></div>
+  <div><button id="bCal">박자 맞추기</button></div>
+  <div class="keys">
+    <b>이동</b><span>WASD / 방향키</span>
+    <b>주먹 P</b><span>J 또는 Z</span>
+    <b>발차기 K</b><span>K 또는 X</span>
+    <b>받아치기 · 피하기</b><span>L, C 또는 Shift — 적이 치는 박에 누르면 받아친다</span>
+    <b>드롭</b><span>Space (그루브 가득)</span>
+    <b>멈춤</b><span>Esc</span>
+  </div>
+  <div class="combos">연속기 — <span>PPP</span> 삼박 연타 · <span>PPK</span> 솟구쳐 차기 · <span>KK</span> 회오리 차기 · <span>P-P</span> 엇박 강타 (한 박 쉬고) ·
+    <span>K-K</span> 내려찍기 · <span>PPPK</span> 마무리 돌려차기 · <span>KPKP</span> 장단 난타</div>
+</div></div>
+
+<div id="cal" class="ov"><div class="panel">
+  <h2>박자 맞추기</h2>
+  <div class="lead">들리는 박에 맞춰 Space를 8번 누르세요. 기기의 소리 지연을 재서 판정을 맞춥니다.</div>
+  <div class="big" id="calN">0 / 8</div>
+  <div class="lead" id="calR"></div>
+  <button id="calDone">돌아가기</button>
+</div></div>
+
+<div id="pause" class="ov"><div class="panel">
+  <h2>잠깐 멈춤</h2>
+  <button id="bResume" class="big">계속</button><br><button id="bQuit">처음으로</button>
+</div></div>
+
+<div id="result" class="ov"><div class="panel">
+  <h2 id="rTitle"></h2>
+  <div class="rank" id="rRank"></div>
+  <div class="stats" id="rStats"></div>
+  <button id="rNext" class="big">다음 무대</button><br>
+  <button id="rRetry">다시</button><button id="rHome">처음으로</button>
+</div></div>
+<div id="back"><a href="../">← 검 한 자루</a></div>
+<pre id="err"></pre>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
