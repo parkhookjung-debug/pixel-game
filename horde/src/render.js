@@ -2,6 +2,7 @@
 // sim의 g를 읽기만 한다. g.ev는 main이 넘겨 주고 여기서 파티클로 바뀐다.
 import { canvas, heroFrames, SCARF, enemyFrames, pickArt, propArt, npcArt } from './art.js';
 import { AFFIX } from './data.js';
+import { makePost } from './post.js';
 
 export const W = 480, H = 270;
 const TAU = Math.PI * 2;
@@ -102,12 +103,17 @@ function propAt(cx, cy) {
 }
 
 export function makeRenderer(view, char) {
-  const scr = view.getContext('2d');
+  // WebGL 후처리(post.js)가 되면 그쪽으로, 안 되면 예전처럼 Canvas 2D로 화면에 그린다
+  const post = makePost(view, W, H);
+  const scr = post ? null : view.getContext('2d');
+  if (!post) view.__ctx2d = true;
   const scene = canvas(W, H), sx = scene.getContext('2d');
+  // 덮개(숫자·막대·화면 밖 표시): 후처리에서는 색 보정을 받지 않게 따로 그린다
+  const uiC = post ? canvas(W, H) : scene, ux = uiC.getContext('2d');
   const light = canvas(W, H), lx = light.getContext('2d');
   const emi = canvas(W, H), ex = emi.getContext('2d');
   const small = canvas(W / 4, H / 4), smx = small.getContext('2d');
-  for (const c of [sx, lx, ex, scr]) c.imageSmoothingEnabled = false;
+  for (const c of [sx, lx, ex, scr, ux]) if (c) c.imageSmoothingEnabled = false;
   const ground = bakeGround(), gpat = sx.createPattern(ground, 'repeat');
   const hero = heroFrames(char), scarfCol = SCARF[char];
   const vign = canvas(W, H); {
@@ -121,6 +127,44 @@ export function makeRenderer(view, char) {
     c = canvas(spr.w, spr.h); const x = c.getContext('2d'); x.drawImage(flip ? spr.whf : spr.wh, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, spr.w, spr.h);
     tintCache.set(key, c); return c;
   };
+
+  // 테두리 빛: 빛(주인공) 쪽을 향한 가장자리 픽셀만 골라 둔 그림. 프레임·방향(8)·뒤집기마다 한 번 굽는다
+  const rimCache = new Map();
+  const RIM_DIRS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+  const rimOf = (spr, flip, d) => {
+    const id = spr.id || (spr.id = Math.random()), key = id + ':' + flip + ':' + d;
+    let c = rimCache.get(key); if (c) return c;
+    const src = flip ? spr.whf : spr.wh, w = spr.w, h = spr.h;
+    const a = src.getContext('2d').getImageData(0, 0, w, h).data;
+    c = canvas(w, h); const x = c.getContext('2d'), o = x.createImageData(w, h);
+    const [ddx, ddy] = RIM_DIRS[d], on = (i, j) => i >= 0 && j >= 0 && i < w && j < h && a[(j * w + i) * 4 + 3] > 0;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      if (!on(i, j) || on(i + ddx, j + ddy)) continue;
+      const k = (j * w + i) * 4; o.data[k] = o.data[k + 1] = o.data[k + 2] = 255; o.data[k + 3] = 255;
+    }
+    x.putImageData(o, 0, 0); rimCache.set(key, c); return c;
+  };
+  // 낮게 깔리는 안개: 이음새 없는 노이즈 두 겹을 다른 속도로 흘린다
+  const fog = (() => {
+    const S = 256, c = canvas(S, S), x = c.getContext('2d'), d = x.createImageData(S, S);
+    const vn = (i, j, s, seed) => {
+      const n = S / s, gi = Math.floor(i / s), gj = Math.floor(j / s), fi = i / s - gi, fj = j / s - gj;
+      const v = (p, q) => hash(((p % n) + n) % n + seed, ((q % n) + n) % n + seed * 3);
+      const sm = (t) => t * t * (3 - 2 * t);
+      const t0 = v(gi, gj) + (v(gi + 1, gj) - v(gi, gj)) * sm(fi), t1 = v(gi, gj + 1) + (v(gi + 1, gj + 1) - v(gi, gj + 1)) * sm(fi);
+      return t0 + (t1 - t0) * sm(fj);
+    };
+    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+      let v = vn(i, j, 64, 5) * 0.55 + vn(i, j, 32, 9) * 0.3 + vn(i, j, 16, 2) * 0.15;
+      v = Math.max(0, (v - 0.45) / 0.55);
+      // 4단 계단 + 베이어 디더링으로 도트 느낌을 지킨다
+      let k = v * 4; const b = Math.floor(k); k = (b + (k - b > BAYER[(j & 3) * 4 + (i & 3)] ? 1 : 0)) / 4;
+      const o = (j * S + i) * 4; d.data[o] = 150; d.data[o + 1] = 165; d.data[o + 2] = 210; d.data[o + 3] = k * 70;
+    }
+    x.putImageData(d, 0, 0);
+    return c;
+  })();
+  const fogPat = sx.createPattern(fog, 'repeat');
 
   const st = { cam: { x: 0, y: 0 }, parts: [], eparts: [], nums: [], ghosts: [], scarf: [], anim: 0, motes: [], shakeX: 0, shakeY: 0, flash: 0, hurt: 0, lvlFx: 0, t: 0 };
   for (let i = 0; i < 8; i++) st.scarf.push({ x: 0, y: 0, px: 0, py: 0 });
@@ -255,8 +299,23 @@ export function makeRenderer(view, char) {
     sx.globalAlpha = 1;
 
     // 그림자
-    sx.fillStyle = 'rgba(6,4,14,0.45)';
+    // 안개 (바닥에 깔림, 뒤에서 빛을 받는다)
+    for (const [sp, a, sc] of [[6, 1, 0.9], [-4, 0.7, 1.1]]) {
+      sx.save(); sx.globalAlpha = a;
+      const fx = ((-(ox * sc) + st.t * sp) % 256 + 256) % 256 - 256, fy = ((-(oy * sc) + st.t * sp * 0.4) % 256 + 256) % 256 - 256;
+      sx.translate(Math.round(fx), Math.round(fy)); sx.fillStyle = fogPat; sx.fillRect(0, 0, W + 256, H + 256); sx.restore();
+    }
+    // 그림자: 발밑 + 주인공 빛 반대쪽으로 늘어지는 그림자
     const shadow = (x, y, w) => { sx.beginPath(); sx.ellipse(X(x), Y(y), w, w * 0.4, 0, 0, TAU); sx.fill(); };
+    sx.fillStyle = 'rgba(6,4,14,0.28)';
+    for (const e of g.en) {
+      if (!onScreen(e.x, e.y)) continue;
+      const vx = e.x - p.x, vy = e.y - (p.y - 6), dist = Math.hypot(vx, vy);
+      if (dist < 6 || dist > 150) continue;
+      const len = Math.min(1, dist / 60) * e.r * (e.boss ? 2.2 : 1.6) * (1 - Math.max(0, dist - 110) / 40), a = Math.atan2(vy, vx);
+      sx.beginPath(); sx.ellipse(X(e.x + Math.cos(a) * len * 0.6), Y(e.y + Math.sin(a) * len * 0.35), len * 0.75 + e.r * 0.5, e.r * 0.45, Math.atan2(Math.sin(a) * 0.6, Math.cos(a)), 0, TAU); sx.fill();
+    }
+    sx.fillStyle = 'rgba(6,4,14,0.45)';
     shadow(p.x, p.y, 5);
     for (const e of g.en) if (onScreen(e.x, e.y)) shadow(e.x, e.y, e.r * (e.boss ? 1.1 : 0.9));
 
@@ -299,6 +358,13 @@ export function makeRenderer(view, char) {
       const dx = X(e.x) - Math.floor(w / 2), dy = Y(e.y) - h + 1 - Math.round(e.z || 0);
       if (e.type === 'shade') sx.globalAlpha = 0.88;
       sx.drawImage(flip ? f.cf : f.c, dx, dy, w, h);
+      // 테두리 빛: 주인공 쪽 가장자리가 따뜻하게 빛을 받는다
+      { const vx = p.x - e.x, vy = p.y - 6 - (e.y - h / 2), dist = Math.hypot(vx, vy);
+        if (dist < 120) {
+          const d8 = ((Math.round(Math.atan2(vy, vx) / (TAU / 8)) % 8) + 8) % 8;
+          sx.globalAlpha = (e.type === 'shade' ? 0.5 : 0.75) * Math.min(1, (120 - dist) / 50);
+          sx.drawImage(tint({ w: f.w, h: f.h, wh: rimOf(f, false, d8), whf: rimOf(f, true, d8), id: (f.id || (f.id = Math.random())) + 'r' + d8 }, '#ffd9a8', flip), dx, dy, w, h);
+        } }
       sx.globalAlpha = 1;
       emisDraw.push({ f, flip, dx, dy, w, h, e });
       if (e.type === 'caster') L(e.x + (flip ? -5 : 5), e.y - 3, 30, '#ffa040', 0.9);
@@ -504,13 +570,16 @@ export function makeRenderer(view, char) {
 
     sx.drawImage(emi, 0, 0);
     // 번짐
-    smx.clearRect(0, 0, W / 4, H / 4); smx.imageSmoothingEnabled = true; smx.drawImage(emi, 0, 0, W / 4, H / 4);
-    sx.globalCompositeOperation = 'lighter'; sx.imageSmoothingEnabled = true; sx.globalAlpha = 0.6;
-    sx.drawImage(small, 0, 0, W, H); sx.drawImage(small, -2, -2, W + 4, H + 4);
-    sx.globalAlpha = 1; sx.imageSmoothingEnabled = false; sx.globalCompositeOperation = 'source-over';
+    if (!post) {
+      smx.clearRect(0, 0, W / 4, H / 4); smx.imageSmoothingEnabled = true; smx.drawImage(emi, 0, 0, W / 4, H / 4);
+      sx.globalCompositeOperation = 'lighter'; sx.imageSmoothingEnabled = true; sx.globalAlpha = 0.6;
+      sx.drawImage(small, 0, 0, W, H); sx.drawImage(small, -2, -2, W + 4, H + 4);
+      sx.globalAlpha = 1; sx.imageSmoothingEnabled = false; sx.globalCompositeOperation = 'source-over';
+    }
 
     // ── 4. 덮개: 체력 막대·숫자·비네트 ──
-    sx.drawImage(vign, 0, 0);
+    if (post) ux.clearRect(0, 0, W, H);
+    if (!post) ux.drawImage(vign, 0, 0);
     // 궁극기: 화면이 먹빛으로 가라앉고 붉은 테
     if (g.ultT > 0) { sx.globalAlpha = Math.min(0.45, g.ultT); sx.fillStyle = '#12000a'; sx.fillRect(0, 0, W, H); sx.globalAlpha = 1; sx.drawImage(emi, 0, 0); sx.fillStyle = '#ff3040'; sx.fillRect(0, 0, W, 2); sx.fillRect(0, H - 2, W, 2); }
     // 화면 밖 표시: 보스·상자·성소·상인
@@ -523,33 +592,33 @@ export function makeRenderer(view, char) {
       const vx = mx - cam.x, vy = my - cam.y;
       if (Math.abs(vx) < W / 2 - 6 && Math.abs(vy) < H / 2 - 6) continue;
       const k3 = Math.min((W / 2 - 10) / Math.abs(vx || 1e-6), (H / 2 - 10) / Math.abs(vy || 1e-6)), ax = W / 2 + vx * k3, ay = H / 2 + vy * k3, a = Math.atan2(vy, vx);
-      sx.save(); sx.translate(Math.round(ax), Math.round(ay)); sx.rotate(a);
-      sx.globalAlpha = 0.6 + 0.4 * Math.sin(st.t * 6); sx.fillStyle = '#0b0812';
-      sx.beginPath(); sx.moveTo(5 + sz, 0); sx.lineTo(-4, -4 - sz); sx.lineTo(-4, 4 + sz); sx.fill();
-      sx.fillStyle = col; sx.beginPath(); sx.moveTo(4 + sz, 0); sx.lineTo(-3, -3 - sz); sx.lineTo(-3, 3 + sz); sx.fill();
-      sx.restore(); sx.globalAlpha = 1;
+      ux.save(); ux.translate(Math.round(ax), Math.round(ay)); ux.rotate(a);
+      ux.globalAlpha = 0.6 + 0.4 * Math.sin(st.t * 6); ux.fillStyle = '#0b0812';
+      ux.beginPath(); ux.moveTo(5 + sz, 0); ux.lineTo(-4, -4 - sz); ux.lineTo(-4, 4 + sz); ux.fill();
+      ux.fillStyle = col; ux.beginPath(); ux.moveTo(4 + sz, 0); ux.lineTo(-3, -3 - sz); ux.lineTo(-3, 3 + sz); ux.fill();
+      ux.restore(); ux.globalAlpha = 1;
     }
     if (!g.over) {
       const bw = 16, hpk = Math.max(0, p.hp / g.P.maxHp), bx = X(p.x) - bw / 2, by = Y(p.y) + 4;
-      sx.fillStyle = '#0b0812'; sx.fillRect(bx - 1, by - 1, bw + 2, 4);
-      sx.fillStyle = '#4a1020'; sx.fillRect(bx, by, bw, 2);
-      sx.fillStyle = hpk < 0.3 && Math.sin(st.t * 12) > 0 ? '#ffffff' : '#ff3a4a'; sx.fillRect(bx, by, Math.ceil(bw * hpk), 2);
-      if (p.dashCd > 0) { sx.fillStyle = '#5a6a90'; sx.fillRect(bx, by + 3, Math.ceil(bw * (1 - p.dashCd / 0.9)), 1); }
+      ux.fillStyle = '#0b0812'; ux.fillRect(bx - 1, by - 1, bw + 2, 4);
+      ux.fillStyle = '#4a1020'; ux.fillRect(bx, by, bw, 2);
+      ux.fillStyle = hpk < 0.3 && Math.sin(st.t * 12) > 0 ? '#ffffff' : '#ff3a4a'; ux.fillRect(bx, by, Math.ceil(bw * hpk), 2);
+      if (p.dashCd > 0) { ux.fillStyle = '#5a6a90'; ux.fillRect(bx, by + 3, Math.ceil(bw * (1 - p.dashCd / 0.9)), 1); }
     }
-    for (const e of g.en) if (e.elite && onScreen(e.x, e.y)) { const bw = 18, bx = X(e.x) - 9, by = Y(e.y) - e.r * 2.4 - 6; sx.fillStyle = '#0b0812'; sx.fillRect(bx - 1, by - 1, bw + 2, 3); sx.fillStyle = e.affix ? AFFIX[e.affix].col : '#ffc040'; sx.fillRect(bx, by, Math.ceil((bw * Math.max(0, e.hp)) / e.max), 1); if (e.shield > 0) { sx.fillStyle = '#c0d8ff'; sx.fillRect(bx, by - 2, Math.ceil((bw * e.shield) / (e.max * 0.7)), 1); } }
+    for (const e of g.en) if (e.elite && onScreen(e.x, e.y)) { const bw = 18, bx = X(e.x) - 9, by = Y(e.y) - e.r * 2.4 - 6; ux.fillStyle = '#0b0812'; ux.fillRect(bx - 1, by - 1, bw + 2, 3); ux.fillStyle = e.affix ? AFFIX[e.affix].col : '#ffc040'; ux.fillRect(bx, by, Math.ceil((bw * Math.max(0, e.hp)) / e.max), 1); if (e.shield > 0) { ux.fillStyle = '#c0d8ff'; ux.fillRect(bx, by - 2, Math.ceil((bw * e.shield) / (e.max * 0.7)), 1); } }
     for (const n of st.nums) {
       const a = n.t < 0.5 ? 1 : 1 - (n.t - 0.5) / 0.3; if (a <= 0) continue;
-      sx.globalAlpha = a; digits(sx, n.v, X(n.x), Y(n.y) - n.t * 14 - (n.crit ? 2 : 0), n.crit ? '#ffe040' : '#ffffff', n.crit ? '#a01020' : '#14101e');
+      ux.globalAlpha = a; digits(ux, n.v, X(n.x), Y(n.y) - n.t * 14 - (n.crit ? 2 : 0), n.crit ? '#ffe040' : '#ffffff', n.crit ? '#a01020' : '#14101e');
     }
-    sx.globalAlpha = 1;
-    if (st.hurt > 0) { sx.globalAlpha = st.hurt * 1.2; sx.fillStyle = '#ff1030'; sx.fillRect(0, 0, W, 2); sx.fillRect(0, H - 2, W, 2); sx.fillRect(0, 0, 2, H); sx.fillRect(W - 2, 0, 2, H); sx.globalAlpha = 1; }
+    ux.globalAlpha = 1;
+    if (st.hurt > 0) { ux.globalAlpha = st.hurt * 1.2; ux.fillStyle = '#ff1030'; ux.fillRect(0, 0, W, 2); ux.fillRect(0, H - 2, W, 2); ux.fillRect(0, 0, 2, H); ux.fillRect(W - 2, 0, 2, H); ux.globalAlpha = 1; }
     for (const f of g.fx) if (f.k === 'flash') st.flash = Math.max(st.flash, 0.5 * (1 - f.t / f.life));
-    if (st.flash > 0) { sx.globalAlpha = Math.min(1, st.flash); sx.fillStyle = '#fff8ec'; sx.fillRect(0, 0, W, H); sx.globalAlpha = 1; }
-    if (st.lvlFx > 0) { sx.globalAlpha = st.lvlFx * 0.35; sx.fillStyle = '#ffe070'; sx.fillRect(0, 0, W, H); sx.globalAlpha = 1; }
+    if (st.flash > 0) { ux.globalAlpha = Math.min(1, st.flash); ux.fillStyle = '#fff8ec'; ux.fillRect(0, 0, W, H); ux.globalAlpha = 1; }
+    if (st.lvlFx > 0) { ux.globalAlpha = st.lvlFx * 0.35; ux.fillStyle = '#ffe070'; ux.fillRect(0, 0, W, H); ux.globalAlpha = 1; }
 
     // ── 5. 화면으로 ──
-    scr.imageSmoothingEnabled = false;
-    scr.drawImage(scene, 0, 0, view.width, view.height);
+    if (post) post.draw(scene, emi, uiC, { t: st.t, hurt: st.hurt });
+    else { scr.imageSmoothingEnabled = false; scr.drawImage(scene, 0, 0, view.width, view.height); }
 
     // 시간 흐르기
     const dt = simDt;
@@ -625,5 +694,5 @@ export function makeRenderer(view, char) {
     st.heroE = { f, flip: face, dx, dy };
   }
 
-  return { draw, st, snap: (g) => { st.cam.x = g.p.x; st.cam.y = g.p.y; } };
+  return { draw, st, post, toggleCrt: () => (post ? post.toggleCrt() : null), snap: (g) => { st.cam.x = g.p.x; st.cam.y = g.p.y; } };
 }

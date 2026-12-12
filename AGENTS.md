@@ -38,6 +38,7 @@
 엔진 없이 Canvas 2D(480x270, 화면 채움). 같은 역할 나누기: 게임성 = `horde/src/data.js` `sim.js` `main.js` `tools/test-horde.mjs` `horde/DESIGN.md`,
 디자인 = `horde/src/art.js` 도트·아이콘 `render.js` 빛·파티클·이펙트 `audio.js` 소리, `horde/index.html` CSS. render는 sim을 읽기만 한다(`g.fx`의 `k`: `slash`·`nova`·`bolt`·`scorch`·`boom`·`mark`·`line`·`wave`·`flash`, 투사체 `k`: `knife`·`crescent`·`scythe`).
 판정 크기(`ENEMIES.r`, 무기 `range`·`area`)는 게임성 값. 화면 확인은 `horde/?auto=1&mute=1&ff=300`(봇이 5분까지 빨리 감은 뒤 플레이).
+후처리 `horde/src/post.js`(WebGL: 번짐·색 보정·샤프 바이리니어·CRT)는 디자인 쪽. WebGL이 안 되면 Canvas 2D로 자동 전환되니 그림을 바꾸면 기본과 `?fx=0` 두 경로를 다 본다.
 
 ## 꼭 지킬 것
 
