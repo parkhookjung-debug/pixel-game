@@ -9,7 +9,7 @@ import { SPRITES, drawSprite, spritePixels } from './sprites.js?v=mxhompx5';
 import { drawParts, trail, part, elemBurst } from './pfx.js?v=mxhompx5';
 import { W, H, ARENA } from './sim.js?v=mxhompx5';
 import { FORMS, DYES, dyeOf } from './forge.js?v=mxhompx5';
-import { drawSkillProj, drawSkillFx, drawSkillUI } from './skillfx.js?v=mxhompx5';
+import { drawSkillProj, drawSkillFx, drawSkillUI, drawHiddenSkill } from './skillfx.js?v=mxhompx5';
 import { drawGameFx } from './gamefx.js?v=mxhompx5'; // 게임성 쪽 새 규칙의 그림 (보스 위험 지대·낙인·결계)
 
 const TAU = Math.PI * 2;
@@ -263,7 +263,7 @@ function swordPose(g, p) {
 }
 
 export function drawPlayer(r, g) {
-  const p = g.player, blink = p.invuln > 0 && p.hurtT <= 0 && Math.floor(g.t * 30) % 2 === 0 && p.dashT <= 0;
+  const p = g.player, blink = !g.hidden && p.invuln > 0 && p.hurtT <= 0 && Math.floor(g.t * 30) % 2 === 0 && p.dashT <= 0;
   if (p.swingT > 0) p._endT = null;
   const S = swordPose(g, p), swinging = p.swingT > 0;
   const lx = Math.cos(p.face) * S.lean, ly = Math.sin(p.face) * S.lean * 0.6; // 몸이 베는 쪽으로 실린다
@@ -456,58 +456,8 @@ export function drawFx(r, g) {
   if (g.flash > 0) { fx.style({ blend: 'add', z: 0 }); fx.rect(0, 0, W, H, 0xffffff, Math.min(0.55, g.flash * 6)); }
 }
 
-// ---- 히든 스킬: 화면 전체 --------------------------------------------------------------------------------------
-const fr = (i, s) => { const v = Math.sin(i * 12.9898 + s * 78.233) * 43758.5453; return v - Math.floor(v); };
-
-export function drawHidden(r, g) {
-  const h = g.hidden; if (!h) return;
-  const S = h.spec, t = h.t, D = S.duration, fx = r.fx;
-  const inA = Math.min(1, t / 0.4), outA = t > D - 0.35 ? Math.max(0, (D - t) / 0.35) : 1, act = Math.max(0, Math.min(1, (t - 0.6) / 0.5)) * outA;
-  // 1) 화면을 어둡게, 지배 속성 색으로 물들임
-  fx.style({ blend: 'alpha', lit: false, gain: 1, z: 0 });
-  fx.rect(0, 0, W, H, 0x06060c, 0.72 * inA * Math.max(outA, 0.3));
-  fx.rect(0, 0, W, H, ELEMS[S.domE].ramp[0], 0.35 * inA * outA);
-  // 2) 검술마다 화면 가득 한 겹씩
-  fx.style({ blend: 'add', lit: false, gain: 1.6, z: 0 });
-  const T = Math.max(0, t - 0.6);
-  for (const L of S.layers) drawLayer(fx, L, T, act, S.seed);
-  if (act > 0.2) for (let i = 0; i < 5; i++) { const el = S.elems[i % S.elems.length]; trail(g, el, Math.random() * W, Math.random() * H + 6, 1, 0); }
-  if (act > 0.2 && Math.random() < 0.25) { const el = S.elems[Math.floor(Math.random() * S.elems.length)]; elemBurst(g, el, Math.random() * W, Math.random() * H + 6, 1.5); }
-  // 3) 마지막 일격의 섬광
-  if (t > D - 0.5) { const q = (t - (D - 0.5)) / 0.5; fx.style({ blend: 'add', lit: false, gain: 2, z: 0 }); fx.rect(0, 0, W, H, ELEMS[S.domE].ramp[4], Math.sin(q * Math.PI) * 0.8); }
-  // 큰 빛 몇 개
-  for (let i = 0; i < Math.min(4, S.elems.length); i++) {
-    const a = t * 0.8 + i * 1.7;
-    r.addLight({ x: W / 2 + Math.cos(a) * 110, y: H / 2 + Math.sin(a) * 50, color: hexToLinear(ELEMS[S.elems[i]].ramp[3]), intensity: 2.5 * act, radius: 200, kind: 'glow', gi: 0 });
-  }
-}
-
-function drawLayer(fx, L, T, A, seed) {
-  if (A <= 0) return;
-  const E = ELEMS[L.elem].ramp, c1 = E[2], c2 = E[3], c3 = E[4], s = seed % 997 + L.arch * 13, n = L.n, sp = L.speed, rot = L.rot, cx = W / 2, cy = H / 2;
-  switch (L.key) {
-    case 'wave': for (let i = 0; i < n; i++) { const y = H * (i + 0.5) / n, dir = i % 2 ? 1 : -1, x = ((T * 260 * sp * dir + fr(i, s) * W) % (W + 120) + W + 120) % (W + 120) - 60;
-      arcBand(fx, x, y, 26 + 10 * L.p1, dir > 0 ? -1.2 : Math.PI - 1.2, dir > 0 ? 1.2 : Math.PI + 1.2, 6, i % 2 ? c1 : c2, 0.8 * A, 10); } break;
-    case 'spin': for (let i = 0; i < n; i++) { const rad = 18 + i * (150 / n), a = T * (2 + L.p1 * 4) * rot * (1 + i * 0.15) + i; arcBand(fx, cx, cy, rad, a, a + 1.6 + L.p2, 4, i % 2 ? c2 : c1, 0.75 * A, 12); } break;
-    case 'dash': for (let i = 0; i < n; i++) { const born = (i / n) * 1.6, q = T - born; if (q < 0 || q > 0.6) continue; const a = L.angle + i * 2.39996, ox = (fr(i, s) - 0.5) * W * 0.6, oy = (fr(i + 9, s) - 0.5) * H * 0.6, len = 480, w = 10 * (1 - q / 0.6);
-      fx.band(cx + ox - Math.cos(a) * len / 2, cy + oy - Math.sin(a) * len / 2, cx + ox + Math.cos(a) * len / 2, cy + oy + Math.sin(a) * len / 2, w * 0.3, w, c3, A); fx.band(cx + ox - Math.cos(a) * len / 2, cy + oy - Math.sin(a) * len / 2, cx + ox + Math.cos(a) * len / 2, cy + oy + Math.sin(a) * len / 2, w * 0.8, w * 2, c1, 0.5 * A); } break;
-    case 'strike': for (let i = 0; i < n; i++) { const x = W * (i + 0.5) / n + Math.sin(T * 3 + i) * 6, on = Math.sin(T * 18 * sp + i * L.p1 * 9) > -0.2; if (!on) continue; let px = x, py = 0;
-      for (let j = 1; j <= 8; j++) { const nx = x + (fr(i * 31 + j + Math.floor(T * 12), s) - 0.5) * 18, ny = (H * j) / 8; fx.line(px, py, nx, ny, 2, c3, A); fx.line(px, py, nx, ny, 5, c1, 0.4 * A); px = nx; py = ny; } } break;
-    case 'shield': for (let i = 0; i < n; i++) { const rad = ((T * 140 * sp + i * (320 / n)) % 320), a0 = L.angle + T * rot; const pts = [];
-      for (let k = 0; k <= 6; k++) { const a = a0 + (k / 6) * TAU; pts.push([cx + Math.cos(a) * rad, cy + Math.sin(a) * rad * 0.7]); }
-      for (let k = 0; k < 6; k++) fx.line(pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], 2, i % 2 ? c2 : c3, A * (1 - rad / 320)); } break;
-    case 'orbit': { const R0 = 60 + L.p1 * 40; for (let i = 0; i < n; i++) { const a = T * 2.4 * rot * sp + (i / n) * TAU, sx = cx + Math.cos(a) * R0 * 1.6, sy = cy + Math.sin(a) * R0 * 0.8;
-      fx.band(sx - Math.cos(a) * 30, sy - Math.sin(a) * 15, sx + Math.cos(a) * 30, sy + Math.sin(a) * 15, 6, 1, c3, A); fx.glow(sx, sy, 14, c1, 0.6 * A); } break; }
-    case 'cross': for (let i = 0; i < n; i++) { const x = ((i / n) * W + T * 90 * rot * sp) % W, y = ((i / n) * H + T * 60 * rot * sp) % H;
-      fx.band((x + W) % W, 0, (x + W) % W, H, 3, 3, c2, 0.55 * A); fx.band(0, (y + H) % H, W, (y + H) % H, 3, 3, c1, 0.55 * A); } break;
-    case 'rain': for (let i = 0; i < 26 + n * 4; i++) { const x = fr(i, s) * W, y = ((T * (260 + fr(i + 3, s) * 200) * sp + fr(i + 7, s) * (H + 60)) % (H + 60)) - 30;
-      fx.band(x, y - 16, x, y, 1, 3, c3, 0.9 * A); fx.glow(x, y, 4, c1, 0.4 * A); } break;
-    case 'chain': { const m = 6 + n, pts = []; for (let i = 0; i < m; i++) pts.push([fr(i, s + Math.floor(T * 6)) * W, fr(i + 50, s + Math.floor(T * 6)) * H]);
-      for (let i = 1; i < m; i++) { fx.line(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], 2, c3, 0.9 * A); fx.line(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], 5, c1, 0.3 * A); fx.star(pts[i][0], pts[i][1], 4, c3, A, 1); } break; }
-    case 'buff': for (let i = 0; i < n * 2; i++) { const a = L.angle + T * 0.6 * rot + (i / (n * 2)) * TAU; fx.tri(cx, cy, cx + Math.cos(a - 0.06) * 420, cy + Math.sin(a - 0.06) * 420, cx + Math.cos(a + 0.06) * 420, cy + Math.sin(a + 0.06) * 420, i % 2 ? c1 : c2, 0.3 * A); }
-      fx.glow(cx, cy, 40, c3, 0.7 * A); break;
-  }
-}
+// ---- 히든 스킬: 읽기 전용 필살기 연출은 skillfx.js에 모은다. ----
+export function drawHidden(r, g) { drawHiddenSkill(r, g, W, H); }
 
 // ---- 화면 위 글자 (ASCII 비트맵 폰트: 숫자와 영문 알림만, 한국어는 HUD가 그린다) ----------------------------------------
 const BIG = scaleFont(FONT_BOLD, 2);

@@ -41,6 +41,10 @@ export function createHud(g, actions) {
       <div class="btns"><button id="bStart" class="big">출정</button>${F.stats.clears > 0 ? '<button id="bEndless" class="big endless">무한 모드</button>' : ''}<button id="bForge">대장간</button><button id="bLab">히든 스킬 실험실</button><button id="bHelp">조작법</button></div>
       <p class="swordline">${esc(swordName(F.lv))} · 검혼 ${F.souls.toLocaleString('ko-KR')}${F.stats.bestEndless ? ` · 무한 모드 최고 ${clock(F.stats.bestEndless)}` : ''}</p>
       <p class="dim">발견한 히든 스킬 ${dex.toLocaleString('ko-KR')} / ${C100_5.toLocaleString('ko-KR')}</p>
+      <nav class="other-games" aria-label="다른 게임">
+        <a href="./beat/"><b>박자 주먹</b><span>박에 맞춰 싸우는 네온 리듬 격투</span></a>
+        <a href="./horde/"><b>천 번 베기</b><span>새벽까지 버티는 잿불 서바이벌</span></a>
+      </nav>
       ${document.body.classList.contains('lite') ? '<p class="dim small">이 기기에서는 WebGL2 엔진을 쓸 수 없어 간이 렌더러(Canvas 2D)로 실행 중</p>' : ''}
       <p class="dim small">렌더링: <a href="https://github.com/xikhar/pixelcore" target="_blank" rel="noopener">pixelcore</a> (WebGL2, MIT)</p></div>`, 'dark');
     $('#bStart').onclick = () => { hide(); mode = 'play'; actions.start(); };

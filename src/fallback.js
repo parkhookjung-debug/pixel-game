@@ -10,11 +10,18 @@ const rgba = (c, a) => `rgba(${(c >> 16) & 255},${(c >> 8) & 255},${c & 255},${a
 export async function startFallback({ scene, width: W, height: H, input: inputOpts, audio: audioOpts, mood }) {
   // GL 문맥이 이미 묶였을 수 있으니 캔버스를 새로 만든다
   const old = document.getElementById('view');
+  // 간이 렌더러로 영구 전환한 뒤 폐기된 GL 캔버스를 다시 초기화하지 않는다.
+  // 실패한 composite가 늦은 context-restored 이벤트에서 재생성되는 것을 막는다.
+  const retireGL = (event) => event.stopImmediatePropagation();
+  old.addEventListener('webglcontextlost', retireGL, { capture: true });
+  old.addEventListener('webglcontextrestored', retireGL, { capture: true });
   const canvas = document.createElement('canvas');
   canvas.id = 'view'; canvas.tabIndex = 0;
   old.replaceWith(canvas);
   document.body.style.background = '#06060c';
-  const ctx = canvas.getContext('2d');
+  // GL 문맥이 복구·폐기되어도 2D 화면과 바닥의 픽셀은 CPU 버퍼에 남긴다.
+  const opaque2d = { alpha: false, willReadFrequently: true };
+  const ctx = canvas.getContext('2d', opaque2d);
   // 선명하게: 384×216을 그대로 그려 늘리면 빗금·원·광선의 반투명 가장자리가 4~5배로 커져 뭉개져 보인다.
   // 그래서 캔버스를 '실제 화면 픽셀' 크기로 잡고 게임 좌표에 배율 KS를 곱해 그린다. 스프라이트·바닥은 게임 픽셀 단위로
   // 딱 맞춰(가장 가까운 기기 픽셀로 반올림) 또렷한 도트로, 이펙트(원·광선·빛)는 화면 해상도로 매끈하게 나온다.
@@ -50,7 +57,7 @@ export async function startFallback({ scene, width: W, height: H, input: inputOp
   function setLayers(baked) {
     const L = (baked.layers ?? baked)[0];
     const off = document.createElement('canvas'); off.width = L.width; off.height = L.height;
-    const o = off.getContext('2d'), img = o.createImageData(L.width, L.height), src = L.albedo;
+    const o = off.getContext('2d', opaque2d), img = o.createImageData(L.width, L.height), src = L.albedo;
     for (let i = 0; i < L.width * L.height; i++) {
       img.data[i * 4] = Math.min(255, src[i * 4] * 1.15); img.data[i * 4 + 1] = Math.min(255, src[i * 4 + 1] * 1.15);
       img.data[i * 4 + 2] = Math.min(255, src[i * 4 + 2] * 1.15); img.data[i * 4 + 3] = 255;
@@ -96,7 +103,7 @@ export async function startFallback({ scene, width: W, height: H, input: inputOp
   // 조명: 장면 분위기(어두운 주변광) 위에 빛을 더한 '빛 버퍼'를 만들어 화면에 곱한다 — pixelcore의 2D 조명을 흉내
   let lights = [];
   const lightBuf = document.createElement('canvas'); lightBuf.width = W; lightBuf.height = H;
-  const lctx = lightBuf.getContext('2d');
+  const lctx = lightBuf.getContext('2d', opaque2d);
   const r = { batch, fx, addLight(l) { if (lights.length < 48) lights.push(l); } };
   function shadeScene() {
     const m = mood(), amb = (v) => Math.round(255 * Math.min(1, v * 1.25));
