@@ -40,7 +40,7 @@ export function build(rows, pal, opt = {}) {
   return { w, h, c, e: hasE ? e : null, wh, cf: flip(c), ef: hasE ? flip(e) : null, whf: flip(wh), px };
 }
 
-// ── 주인공 셋: 같은 몸에 팔레트만 바꾼다 ──
+// ── 주인공 셋: 검객·후드 사냥꾼·가면 낫잡이를 작은 실루엣에서도 구별한다 ──
 const BODY = [
   '.....hhh....',
   '...hhHHhh...',
@@ -70,7 +70,16 @@ export const HERO_PAL = {
 export const SCARF = { hwi: ['#e8383d', '#9c1d33'], yeon: ['#e8b64a', '#a0701f'], muhon: ['#7a3ab0', '#4a1f70'] };
 export function heroFrames(char) {
   const pal = HERO_PAL[char], out = {};
-  for (const k in LEGS) out[k] = build([...BODY, ...LEGS[k]], pal, { emis: char === 'muhon' ? 'e' : '' });
+  const body = char === 'yeon' ? [
+    '....hhh.....', '...hHHhhh...', '..hHhhhhhh..', '..hhHssss...', '..hhhssesS..',
+    '..hhhsssSS..', '..hhrrrR....', '.hhccllcC...', '..ccllcgccC.', '..clllcgcCC.',
+    '..CclccgcCs.', '...Cbbbgbb..', '...ccccCcC..',
+  ] : char === 'muhon' ? [
+    '..h......h..', '..hhHHHhhh..', '..hHHhhhhh..', '..hHssssSh..', '..hhseSesh..',
+    '..hhsSSsSh..', '...hrrrRh...', '..RrrrrrrrR.', '..cClcgcCC..', '..cClcgcCC..',
+    '..cClcgcCC..', '..CbbbgbbC..', '..CcccCCcC..',
+  ] : BODY;
+  for (const k in LEGS) out[k] = build([...body, ...LEGS[k]], pal, { emis: char === 'muhon' ? 'e' : '' });
   return out;
 }
 

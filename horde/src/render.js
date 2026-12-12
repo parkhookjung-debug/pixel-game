@@ -8,6 +8,32 @@ export const W = 480, H = 270;
 const TAU = Math.PI * 2;
 const R = Math.random;
 const AMBIENT = '#2a3156';
+const clamp = n => Math.max(0, Math.min(1, n));
+
+function shard(ctx, x, y, angle, len, width, col, alpha = 1) {
+  const c = Math.cos(angle), s = Math.sin(angle), nx = -s * width, ny = c * width;
+  ctx.save(); ctx.globalAlpha = clamp(alpha); ctx.fillStyle = col; ctx.beginPath();
+  ctx.moveTo(Math.round(x + c * len), Math.round(y + s * len));
+  ctx.lineTo(Math.round(x + nx), Math.round(y + ny)); ctx.lineTo(Math.round(x - c * len * .4), Math.round(y - s * len * .4));
+  ctx.lineTo(Math.round(x - nx), Math.round(y - ny)); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#effaff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(Math.round(x), Math.round(y)); ctx.lineTo(Math.round(x + c * len), Math.round(y + s * len)); ctx.stroke(); ctx.restore();
+}
+
+// 결정 파편과 갈라진 충격 전선: 수명으로 위치를 다시 계산하므로 적 수만큼 쌓이지 않는다.
+function impactCrown(ctx, x, y, radius, q, col, ice = false) {
+  const a = (1 - clamp(q)) ** 1.4;
+  if (a < .03) return;
+  const n = ice ? 12 : 14, Rr = radius * (.2 + (1 - (1 - clamp(q)) ** 3) * .95);
+  ctx.save();
+  for (let i = 0; i < n; i++) {
+    const aa = i * TAU / n + (ice ? .1 : .32), c = Math.cos(aa), s = Math.sin(aa), xx = x + c * Rr, yy = y + s * Rr * .65;
+    const h = Math.sin(clamp(q) * Math.PI) * (ice ? 13 : 8);
+    shard(ctx, xx, yy - h, ice ? -Math.PI / 2 + c * .45 : aa + q, (ice ? 10 : 5) * (1 - q * .65), ice ? 2.3 : 1.4, col, a * .85);
+    ctx.globalAlpha = a * .5; ctx.strokeStyle = col; ctx.lineWidth = ice ? 1 : 2;
+    ctx.beginPath(); ctx.ellipse(x, y, Rr, Rr * .65, 0, aa + .03, aa + TAU / n * .65); ctx.stroke();
+  }
+  ctx.restore();
+}
 
 // ── 빛: 계단진 원(디더링) 스프라이트를 색·크기별로 구워 둔다 ──
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => v / 16);
@@ -73,7 +99,7 @@ function bakeGround() {
   for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
     const r = Math.floor(j / RH), ly = j % RH, sto = stoneOf(i, r), lx = sto.lx;
     const id = hash(sto.k + r * 31, r + 90), base = slab[Math.floor(id * slab.length)];
-    let k = 0.9 + noise(i, j, 8) * 0.14 + (hash(i, j) - 0.5) * 0.07;
+    let k = 0.9 + noise(i, j, 8) * 0.14 + (hash(i, j) - 0.5) * 0.035;
     let col3 = base.map((v) => v * k);
     const broken = hash(sto.k * 7 + 1, r * 5 + 2) < 0.07;
     if (broken) col3 = [40, 36, 46].map((v) => v * (0.85 + hash(i * 2, j * 3) * 0.3));
@@ -92,6 +118,14 @@ function bakeGround() {
     x.fillStyle = '#20243a';
     for (let s = 0; s < 10; s++) { px += Math.round(hash(n, s) * 2 - 1); py += 1; x.fillRect((px + S) % S, py % S, 1, 1); if (hash(s, n) > 0.6) px += 1; }
   }
+  // 닳은 봉인 문양은 바닥 질감과 같은 명도에 묻는다. 위험 표시는 그 위에서 따로 읽힌다.
+  x.globalAlpha = .24; x.strokeStyle = '#8a91a6'; x.lineWidth = 1;
+  for (const rad of [42, 49]) { x.beginPath(); x.arc(128, 128, rad, 0, TAU); x.stroke(); }
+  for (let i = 0; i < 8; i++) {
+    const aa = i * TAU / 8, cx = 128 + Math.cos(aa) * 45, cy = 128 + Math.sin(aa) * 45;
+    x.beginPath(); x.moveTo(cx, cy - 3); x.lineTo(cx + 2, cy); x.lineTo(cx, cy + 3); x.lineTo(cx - 2, cy); x.closePath(); x.stroke();
+  }
+  x.globalAlpha = .16; x.beginPath(); x.moveTo(128, 94); x.lineTo(154, 150); x.lineTo(102, 150); x.closePath(); x.stroke(); x.globalAlpha = 1;
   return c;
 }
 
@@ -166,7 +200,7 @@ export function makeRenderer(view, char) {
   })();
   const fogPat = sx.createPattern(fog, 'repeat');
 
-  const st = { cam: { x: 0, y: 0 }, parts: [], eparts: [], nums: [], ghosts: [], scarf: [], anim: 0, motes: [], shakeX: 0, shakeY: 0, flash: 0, hurt: 0, lvlFx: 0, t: 0 };
+  const st = { cam: { x: 0, y: 0 }, parts: [], eparts: [], nums: [], ghosts: [], scarf: [], anim: 0, motes: [], shake: 0, flash: 0, hurt: 0, lvlFx: 0, t: 0 };
   for (let i = 0; i < 8; i++) st.scarf.push({ x: 0, y: 0, px: 0, py: 0 });
   for (let i = 0; i < 40; i++) st.motes.push({ x: R() * W, y: R() * H, ph: R() * TAU, s: 4 + R() * 8 });
 
@@ -188,6 +222,7 @@ export function makeRenderer(view, char) {
       switch (e.k) {
         case 'hit':
           if (hits++ > 40) break;
+          st.shake = Math.max(st.shake, e.crit ? 2.5 : 1.2);
           for (let i = 0; i < (e.crit ? 6 : 3); i++) {
             const a = Math.atan2(e.dy, e.dx) + (R() - 0.5) * 1.6, sp = 60 + R() * 120;
             part({ emis: true, x: e.x, y: e.y, z: 5, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.7, vz: R() * 30, g: 0, life: 0.12 + R() * 0.12, col: e.crit ? '#ffe070' : '#ffffff', s: 1, drag: 8, streak: true });
@@ -200,12 +235,14 @@ export function makeRenderer(view, char) {
         case 'die': dissolve(e.type, e.x, e.y, e.dx, e.dy, e.face, e.elite, e.big > 14); if (e.elite) st.flash = Math.max(st.flash, 0.15); break;
         case 'bossdie':
           st.flash = 0.6;
+          st.shake = 10;
           for (let i = 0; i < 120; i++) { const a = R() * TAU, sp = 40 + R() * 220; part({ emis: true, x: e.x, y: e.y, z: 14, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.6, vz: R() * 80, g: 40, life: 0.6 + R() * 1, col: ['#ffffff', '#9fe8ff', '#ffe070', '#ff9a50'][i % 4], s: 1 + (i % 3 === 0), drag: 1.5 }); }
           break;
-        case 'hurt': st.hurt = 0.3; break;
+        case 'hurt': st.hurt = 0.3; st.shake = 4; break;
         case 'dash': for (let i = 0; i < 8; i++) part({ x: e.x + (R() - 0.5) * 6, y: e.y, z: 0, vx: (R() - 0.5) * 40, vy: (R() - 0.5) * 20, vz: 10 + R() * 20, g: 60, life: 0.3 + R() * 0.2, col: '#8a90a8', s: 1, drag: 4 }); break;
         case 'level': st.lvlFx = 1; break;
         case 'boom': case 'slam':
+          st.shake = Math.max(st.shake, e.k === 'slam' ? 7 : 3);
           for (let i = 0; i < 30; i++) { const a = R() * TAU, sp = 40 + R() * 120; part({ emis: e.k === 'boom', x: e.x, y: e.y, z: 3, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.6, vz: R() * 60, g: 120, life: 0.3 + R() * 0.4, col: e.k === 'boom' ? ['#a6ff5a', '#fff27a', '#ff9a50'][i % 3] : '#7a7488', s: 1 + (i % 4 === 0), drag: 3 }); }
           break;
         case 'pick':
@@ -234,7 +271,7 @@ export function makeRenderer(view, char) {
     }
   }
 
-  function slashShape(ctx, f, cx, cy) {
+  function slashShape(ctx, f, cx, cy, opacity = 1) {
     const p = f.t / f.life, head = Math.min(1, p * 1.9), tail = Math.max(0, (p - 0.25) * 1.6);
     if (tail >= head) return;
     const a0 = f.spin ? f.ang : f.ang - (f.dir * f.arc) / 2, span = f.spin ? TAU * f.dir : f.dir * f.arc;
@@ -248,11 +285,16 @@ export function makeRenderer(view, char) {
     const fade = p > 0.6 ? 1 - (p - 0.6) / 0.4 : 1;
     const layers = f.ult ? [['#ff3a4a', 1], ['#ffd0d0', 0.5], ['#ffffff', 0.25]] : f.ice ? [['#60e0ff', 1], ['#d8faff', 0.55], ['#ffffff', 0.25]] : f.evo ? [['#7aa0ff', 1], ['#dfe8ff', 0.55], ['#ffffff', 0.25]] : f.heavy ? [['#ff7a4a', 1], ['#ffe0b0', 0.55], ['#ffffff', 0.25]] : [['#6ac8ff', 1], ['#d8f4ff', 0.55], ['#ffffff', 0.22]];
     for (const [col, w] of layers) {
-      ctx.globalAlpha = fade * (w === 1 ? 0.75 : 1);
+      ctx.globalAlpha = fade * (w === 1 ? 0.75 : 1) * opacity;
       ctx.fillStyle = col; ctx.beginPath();
       for (let i = 0; i <= N; i++) ctx.lineTo(pts[i][0], pts[i][1]);
       for (let i = N; i >= 0; i--) { const o = pts[i], n = inn[i]; ctx.lineTo(o[0] + (n[0] - o[0]) * w, o[1] + (n[1] - o[1]) * w); }
       ctx.fill();
+    }
+    // 검날 뒤로 흩어지는 각진 불꽃. 검기의 외곽에는 여백을 남긴다.
+    if (opacity > .5) for (let i = 0; i < 7; i++) {
+      const k = tail + (head - tail) * i / 7, aa = a0 + span * k, rr = f.rad + 2 + p * (7 + i % 3 * 4);
+      shard(ctx, cx + Math.cos(aa) * rr, cy + Math.sin(aa) * rr * .8, aa + f.dir * 1.3, 2 + i % 2 * 2, .8, layers[0][0], fade * .65);
     }
     ctx.globalAlpha = 1;
   }
@@ -266,7 +308,8 @@ export function makeRenderer(view, char) {
     if (opt.snap) { cam.x = p.x; cam.y = p.y; }
     const k = 1 - Math.exp(-6 * realDt);
     cam.x += (p.x + lookX - cam.x) * k; cam.y += (p.y + lookY - cam.y) * k;
-    const sh = g.shake; g.shake = Math.max(0, g.shake - realDt * 30);
+    // 흔들림도 renderer 소유다. sim이 가진 수치나 입력 상태는 수정하지 않는다.
+    const sh = st.shake; st.shake = Math.max(0, st.shake - realDt * 30);
     const ox = Math.round(cam.x - W / 2 + (R() - 0.5) * sh * 2), oy = Math.round(cam.y - H / 2 + (R() - 0.5) * sh * 2);
     const X = (x) => Math.round(x - ox), Y = (y) => Math.round(y - oy);
 
@@ -294,7 +337,7 @@ export function makeRenderer(view, char) {
     // 바닥 얼룩·잿더미 (조명 받는 파티클)
     for (const q of st.parts) {
       if (!q.stain || q.z > 0) continue;
-      sx.globalAlpha = Math.min(1, q.life * 2) * 0.8; sx.fillStyle = q.col; sx.fillRect(X(q.x), Y(q.y), 1, 1);
+      sx.globalAlpha = clamp((q.life + 4) / 4) * 0.55; sx.fillStyle = q.col; sx.fillRect(X(q.x), Y(q.y), 1, 1);
     }
     sx.globalAlpha = 1;
 
@@ -378,7 +421,7 @@ export function makeRenderer(view, char) {
     // 조명 받는 파티클
     for (const q of st.parts) {
       if (q.stain && q.z <= 0) continue;
-      sx.globalAlpha = Math.min(1, q.life * 3); sx.fillStyle = q.col; sx.fillRect(X(q.x), Y(q.y - q.z), q.s, q.s);
+      sx.globalAlpha = clamp(q.life * 3); sx.fillStyle = q.col; sx.fillRect(X(q.x), Y(q.y - q.z), q.s, q.s);
     }
     sx.globalAlpha = 1;
 
@@ -438,7 +481,7 @@ export function makeRenderer(view, char) {
       } else if (f.k === 'scorch') {
         ex.globalAlpha = (1 - k2) * 0.1; ex.fillStyle = '#ff6a20'; ex.beginPath(); ex.ellipse(X(f.x), Y(f.y), f.r, f.r * 0.6, 0, 0, TAU); ex.fill();
         ex.globalAlpha = (1 - k2) * 0.6; ex.strokeStyle = '#ffb040'; ex.setLineDash([2, 3]); ex.beginPath(); ex.ellipse(X(f.x), Y(f.y), f.r * (0.9 + 0.1 * Math.sin(st.t * 12)), f.r * 0.6, 0, 0, TAU); ex.stroke(); ex.setLineDash([]);
-        if (R() < 0.5) part({ emis: true, x: f.x + (R() - 0.5) * f.r * 2, y: f.y + (R() - 0.5) * f.r, z: 0, vx: 0, vy: 0, vz: 20 + R() * 20, g: 0, life: 0.4, col: '#ffb040', s: 1, drag: 1 });
+        if (simDt > 0 && R() < 0.5) part({ emis: true, x: f.x + (R() - 0.5) * f.r * 2, y: f.y + (R() - 0.5) * f.r, z: 0, vx: 0, vy: 0, vz: 20 + R() * 20, g: 0, life: 0.4, col: '#ffb040', s: 1, drag: 1 });
       }
       ex.globalAlpha = 1; ex.lineWidth = 1;
     }
@@ -448,6 +491,11 @@ export function makeRenderer(view, char) {
       ex.globalAlpha = 0.07; ex.fillStyle = p.auraEvo ? '#ffc040' : '#ff6020'; ex.beginPath(); ex.ellipse(X(p.x), Y(p.y - 3), Rr, Rr * 0.7, 0, 0, TAU); ex.fill();
       ex.globalAlpha = 0.28 + 0.1 * Math.sin(st.t * 8); ex.setLineDash([3, 4]); ex.lineDashOffset = -st.t * 20; ex.strokeStyle = p.auraEvo ? '#ffe080' : '#ff8a40'; ex.beginPath(); ex.ellipse(X(p.x), Y(p.y - 3), Rr, Rr * 0.7, 0, 0, TAU); ex.stroke(); ex.setLineDash([]);
       ex.globalAlpha = 1;
+      for (let i = 0; i < (p.auraEvo ? 16 : 10); i++) {
+        const aa = i * TAU / (p.auraEvo ? 16 : 10) + st.t * .28, rr = Rr * (.88 + Math.sin(st.t * 5 + i) * .05);
+        const xx = X(p.x) + Math.cos(aa) * rr, yy = Y(p.y - 3) + Math.sin(aa) * rr * .7;
+        shard(ex, xx, yy, -Math.PI / 2 + Math.sin(st.t * 8 + i) * .2, 3 + (1 + Math.sin(st.t * 9 + i)) * (p.auraEvo ? 3 : 1.5), 1.1, p.auraEvo ? '#ffd060' : '#ff8a40', .55);
+      }
       if (simDt > 0) for (let i = 0; i < 2; i++) { const a = R() * TAU; part({ emis: true, x: p.x + Math.cos(a) * Rr * Math.sqrt(R()), y: p.y - 3 + Math.sin(a) * Rr * 0.7 * R(), z: 0, vx: 0, vy: 0, vz: 15 + R() * 25, g: 0, life: 0.3 + R() * 0.3, col: R() < 0.5 ? '#ff7a2a' : '#ffd060', s: 1, drag: 1 }); }
     }
     // 보석
@@ -504,11 +552,18 @@ export function makeRenderer(view, char) {
     // 투사체
     for (const b of g.shots) {
       const x = X(b.x), y = Y(b.y) - 5;
-      if (b.k === 'knife') { drawSword(ex, x - Math.cos(b.ang) * 3, y - Math.sin(b.ang) * 3, b.ang, 5, b.evo ? '#ffe8a0' : '#e8f4ff', '#c8a060'); if (R() < 0.5) part({ emis: true, x: b.x, y: b.y, z: 5, vx: 0, vy: 0, vz: 0, g: 0, life: 0.12, col: '#a0d8ff', s: 1, drag: 0 }); }
+      if (b.k === 'knife') {
+        ex.save(); ex.globalAlpha = .3; ex.strokeStyle = b.evo ? '#ffc070' : '#80d0ff'; ex.lineWidth = 2;
+        ex.beginPath(); ex.moveTo(x - Math.cos(b.ang) * 20, y - Math.sin(b.ang) * 20); ex.lineTo(x, y); ex.stroke(); ex.restore();
+        drawSword(ex, x - Math.cos(b.ang) * 3, y - Math.sin(b.ang) * 3, b.ang, 5, b.evo ? '#ffe8a0' : '#e8f4ff', '#c8a060');
+        if (simDt > 0 && R() < 0.5) part({ emis: true, x: b.x, y: b.y, z: 5, vx: 0, vy: 0, vz: 0, g: 0, life: 0.12, col: '#a0d8ff', s: 1, drag: 0 });
+      }
       else if (b.k === 'shard') { ex.fillStyle = '#d8faff'; ex.fillRect(x, y, 1, 1); ex.fillStyle = '#60e0ff'; ex.fillRect(Math.round(x - Math.cos(b.ang) * 2), Math.round(y - Math.sin(b.ang) * 2), 1, 1); ex.fillRect(Math.round(x - Math.cos(b.ang) * 3), Math.round(y - Math.sin(b.ang) * 3), 1, 1); }
       else if (b.k === 'crescent') slashShape(ex, { t: 0.09, life: 0.2, ang: b.ang, dir: 1, arc: 2.2, rad: b.r, spin: false, heavy: false, evo: true, ice: b.ice }, x - Math.cos(b.ang) * b.r * 0.6, y - Math.sin(b.ang) * b.r * 0.5);
       else if (b.k === 'scythe') {
         const rr = b.r, a = b.spin;
+        ex.save(); ex.strokeStyle = '#9560d8'; ex.globalAlpha = .25; ex.lineWidth = 3;
+        ex.beginPath(); ex.arc(x, y, rr + 3, a - 1.1, a + 2.1); ex.stroke(); ex.restore();
         ex.fillStyle = b.evo ? '#d0a0ff' : '#a070f0'; ex.globalAlpha = 0.9;
         ex.beginPath(); ex.arc(x, y, rr, a, a + 3.6); ex.arc(x + Math.cos(a + 1.8) * rr * 0.35, y + Math.sin(a + 1.8) * rr * 0.35, rr * 0.8, a + 3.6, a, true); ex.fill();
         ex.fillStyle = '#f0e8ff'; ex.beginPath(); ex.arc(x, y, rr, a + 2.4, a + 3.6); ex.arc(x, y, rr - 2, a + 3.6, a + 2.4, true); ex.fill();
@@ -538,7 +593,7 @@ export function makeRenderer(view, char) {
           prev = q;
         }
         ex.lineWidth = 1;
-        if (f.t < 0.02) for (let i = 0; i < 10; i++) { const a = R() * TAU; part({ emis: true, x: f.pts[0].x, y: f.pts[0].y, z: 2, vx: Math.cos(a) * 90, vy: Math.sin(a) * 50, vz: 40 * R(), g: 100, life: 0.3, col: '#fff0a0', s: 1, drag: 3 }); }
+        if (simDt > 0 && f.t < 0.02) for (let i = 0; i < 10; i++) { const a = R() * TAU; part({ emis: true, x: f.pts[0].x, y: f.pts[0].y, z: 2, vx: Math.cos(a) * 90, vy: Math.sin(a) * 50, vz: 40 * R(), g: 100, life: 0.3, col: '#fff0a0', s: 1, drag: 3 }); }
       } else if (f.k === 'arc') {
         for (let i = 1; i < f.pts.length; i++) {
           const a = f.pts[i - 1], b = f.pts[i]; let px = a.x, py = a.y;
@@ -551,12 +606,14 @@ export function makeRenderer(view, char) {
         const r2 = f.r * Math.min(1, k2 * 2.5);
         ex.globalAlpha = (1 - k2) * 0.25; ex.fillStyle = '#9fe8ff'; ex.beginPath(); ex.ellipse(X(f.x), Y(f.y), r2, r2 * 0.7, 0, 0, TAU); ex.fill();
         ex.globalAlpha = 1 - k2; ex.strokeStyle = '#e8faff'; ex.lineWidth = 2; ex.beginPath(); ex.ellipse(X(f.x), Y(f.y), r2, r2 * 0.7, 0, 0, TAU); ex.stroke(); ex.lineWidth = 1;
-        if (f.t < 0.02) for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU; part({ emis: true, x: f.x + Math.cos(a) * f.r * 0.9, y: f.y + Math.sin(a) * f.r * 0.63, z: 2, vx: Math.cos(a) * 10, vy: Math.sin(a) * 6, vz: 10 + R() * 30, g: 30, life: 0.5 + R() * 0.4, col: i % 2 ? '#ffffff' : '#9fe8ff', s: 1, drag: 2 }); }
+        if (onScreen(f.x, f.y, f.r)) impactCrown(ex, X(f.x), Y(f.y), f.r, k2, '#9fe8ff', true);
+        if (simDt > 0 && f.t < 0.02) for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU; part({ emis: true, x: f.x + Math.cos(a) * f.r * 0.9, y: f.y + Math.sin(a) * f.r * 0.63, z: 2, vx: Math.cos(a) * 10, vy: Math.sin(a) * 6, vz: 10 + R() * 30, g: 30, life: 0.5 + R() * 0.4, col: i % 2 ? '#ffffff' : '#9fe8ff', s: 1, drag: 2 }); }
         ex.globalAlpha = 1;
       } else if (f.k === 'boom') {
         const r2 = f.r * (0.4 + k2 * 0.8);
         ex.globalAlpha = (1 - k2) * 0.6; ex.fillStyle = f.moon ? '#b0c0ff' : f.dust ? '#c0b8d0' : f.spark ? '#ffe8a0' : '#ffd070'; ex.beginPath(); ex.ellipse(X(f.x), Y(f.y), r2, r2 * 0.65, 0, 0, TAU); ex.fill();
         ex.globalAlpha = 1 - k2; ex.strokeStyle = '#ffffff'; ex.beginPath(); ex.ellipse(X(f.x), Y(f.y), r2, r2 * 0.65, 0, 0, TAU); ex.stroke(); ex.globalAlpha = 1;
+        if (onScreen(f.x, f.y, f.r)) impactCrown(ex, X(f.x), Y(f.y), f.r, k2, f.moon ? '#b0c0ff' : '#ffd070');
       }
     }
     // 빛나는 파티클
