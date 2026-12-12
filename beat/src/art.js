@@ -15,8 +15,15 @@ export const CHARS = {
   ria: { // 주인공 리아: 분홍 단발, 하늘색 헤드폰, 보라 점퍼, 노란 장갑
     leg: 13, torso: 11, tw: 9, hw: 8, hh: 8, size: 56,
     pal: { skin: '#f4c49c', hair: '#ff4fa3', top: '#7b3cff', top2: '#ffffff', pants: '#232a58', shoe: '#f4f4ff', glove: '#ffd23a', acc: '#3de0ff', eye: '#1a1030' },
-    hair(R, hx, hy, hw, hh) { R('hair', hx - 1, hy - 1, hw + 2, 3); R('hair', hx - 1, hy, 3, hh); R('hair', hx + hw - 2, hy + 1, 2, 2); R('acc', hx + 1, hy - 2, 3, 2); R('acc', hx, hy + 2, 3, 4); },
-    torsoX(R, x, y, w, h) { R('top2', x + w - 3, y, 2, 3); R('acc', x, y + h - 2, w, 2); },
+    hair(R, hx, hy, hw, hh) {
+      R('hair', hx - 1, hy - 1, hw + 2, 3); R('hair', hx - 1, hy, 3, hh); R('hair', hx + hw - 2, hy + 1, 2, 2);
+      R('hair', hx - 2, hy + hh - 2, 3, 3); R('top2', hx + 2, hy, 3, 1);
+      R('acc', hx, hy - 2, 5, 1); R('acc', hx - 1, hy + 2, 3, 4); R('eye', hx, hy + 3, 1, 2); R('top2', hx - 1, hy + 2, 2, 1);
+    },
+    torsoX(R, x, y, w, h) {
+      R('topB', x + Math.floor(w / 2), y + 2, 1, h - 3); R('top2', x + w - 3, y, 2, 3);
+      R('acc', x, y + h - 2, w, 2); R('glove', x + 1, y + 4, 2, 2); R('top2', x + 1, y + h - 1, 2, 1);
+    },
   },
   thug: { // 잡음이: 후드, 잡음 무늬 마스크
     leg: 13, torso: 11, tw: 10, hw: 8, hh: 8, size: 56,
@@ -127,6 +134,12 @@ export function figure(name, pose, flash = false) {
   R('eye', hx + hw - 2, hy + 3, 1, 2);
   spec.hair(R, hx, hy, hw, hh);
   ARM[af](R, tx + TW - 3, sy);
+  // 옷 솔기·코·장갑 윗면은 자세와 함께 움직이는 1px 디테일이다.
+  R('skin', hx + hw - 1, hy + 5, 2, 1);
+  if (af === 'jab' || af === 'hook' || af === 'guard') {
+    const gx = tx + TW + (af === 'jab' ? 7 : af === 'hook' ? 5 : 0);
+    R('top2', gx, sy - (af === 'guard' ? 1 : 0), 2, 1);
+  }
   // 외곽선
   const o = mk(S, S), ox2 = o.getContext('2d');
   ox2.drawImage(c, 0, 0); ox2.globalCompositeOperation = 'source-in'; ox2.fillStyle = flash ? '#ffffff' : '#0b0614'; ox2.fillRect(0, 0, S, S);

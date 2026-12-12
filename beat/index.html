@@ -41,6 +41,57 @@
   #err { position: fixed; left: 8px; bottom: 8px; right: 8px; color: #e66; font: 13px/1.5 system-ui, sans-serif; white-space: pre-wrap; z-index: 99; }
   #back { position: fixed; right: 10px; bottom: 8px; font-size: 12px; color: #8a7ab0; z-index: 11; }
   #back a { color: #8a7ab0; }
+  /* 공연 포스터의 활자, 티켓 모양 무대 선택, 네온 레일. */
+  :root { --pink: #ff4fa3; --cyan: #3de0ff; --ink: #090711; }
+  .ov { box-sizing: border-box; overflow-y: auto; padding: 28px 18px; background: #090711e8; }
+  .panel { box-sizing: border-box; width: min(640px, 94vw); max-width: none; padding: 36px; border: 1px solid #443452; background: #110d1c; box-shadow: 8px 8px 0 #040309; position: relative; }
+  .panel::before { content: ''; position: absolute; left: -1px; top: -1px; width: 52px; height: 3px; background: var(--pink); box-shadow: 52px 0 var(--cyan); }
+  h2 { font-size: 30px; letter-spacing: -.03em; margin: 0 0 22px; }
+  button { border: 1px solid #554367; background: #1b1429; padding: 12px 20px; box-shadow: 0 3px 0 #040309; transition: background .12s, border-color .12s, transform .12s; }
+  button:hover:not(:disabled), button:focus-visible { border-color: var(--cyan); background: #28203a; transform: translateY(-2px); outline: 2px solid #3de0ff44; outline-offset: 3px; }
+  button:active:not(:disabled) { transform: translateY(1px); box-shadow: none; }
+  button.big { box-shadow: 0 4px 0 #631d52; background: #39162e; border-color: var(--pink); font-weight: 700; }
+  button:disabled { opacity: .55; border-style: dashed; box-shadow: none; }
+  #title { background: radial-gradient(ellipse at 15% 45%, #3a164966, transparent 55%), radial-gradient(ellipse at 90% 20%, #12445455, transparent 45%), #090711; }
+  #title::before { content: ''; position: fixed; inset: 0; pointer-events: none; opacity: .18; background: repeating-linear-gradient(0deg, transparent 0 47px, #785390 48px, transparent 49px), repeating-linear-gradient(90deg, transparent 0 95px, #785390 96px, transparent 97px); mask-image: linear-gradient(transparent, #000); }
+  #title .panel { width: min(980px, 94vw); padding: 48px; display: grid; grid-template-columns: 1.15fr 1fr; gap: 12px 42px; text-align: left; background: linear-gradient(135deg, #191022f2, #100e1af5); }
+  #title .panel::after { content: ''; position: absolute; right: 24px; top: -12px; width: 72px; height: 24px; background: repeating-linear-gradient(90deg, #3de0ff 0 3px, transparent 3px 7px); opacity: .6; }
+  h1 { grid-column: 1; font-size: clamp(46px, 5vw, 68px); line-height: 1.16; letter-spacing: -.065em; color: #fff2f8; text-shadow: 3px 3px #c12683, 6px 6px #421d59; }
+  #title .en { grid-column: 1; font-size: 11px; letter-spacing: .42em; margin: 2px 0 18px; color: var(--cyan); }
+  #title .lead { grid-column: 1; margin: 0; font-size: 13px; line-height: 1.9; color: #c5b6d2; }
+  #stages { grid-column: 2; grid-row: 1 / 5; border-left: 1px solid #443452; padding-left: 28px; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+  #stages br { display: none; }
+  #stages button { position: relative; text-align: left; width: 100%; margin: 0; font-size: 13px; padding: 16px 18px; min-height: 54px; }
+  #stages button.big { font-size: 17px; min-height: 80px; border-left: 4px solid var(--pink); background: linear-gradient(100deg, #4a183e, #20142d); }
+  #stages button::after { content: '›'; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 24px; color: var(--cyan); }
+  #stages button:disabled::after { content: '◇'; font-size: 14px; color: #8b789c; }
+  #title .panel > div:has(#bCal) { grid-column: 1; margin-top: 12px; }
+  #bCal { font-size: 12px; margin: 0; padding: 9px 16px; color: #aa9cb9; }
+  #title .keys { grid-column: 1 / -1; width: auto; margin: 24px 0 0; padding: 20px 0 0; border-top: 1px solid #443452; gap: 8px 22px; font-size: 12px; color: #baafc8; }
+  .keys b { color: #efdfb2; }
+  #title .combos { grid-column: 1 / -1; margin: 8px 0 0; font-size: 11px; line-height: 1.9; color: #84778e; }
+  #banner .t { color: #fff4fa; text-shadow: 3px 3px #9e246d, 6px 6px #0b0614; }
+  #banner .s { color: #c5e7ed; letter-spacing: .08em; }
+  #call { background: #170b25e0; padding: 8px 20px; border-left: 3px solid var(--cyan); box-shadow: 4px 4px #08030e; }
+  .stats { width: 100%; box-sizing: border-box; gap: 8px 28px; padding: 18px 22px; background: #090711; border-top: 1px solid #443452; border-bottom: 1px solid #443452; font-variant-numeric: tabular-nums; }
+  .rank { text-shadow: 4px 4px #6b287c, 8px 8px #090711; margin: 20px 0 28px; }
+  #back { right: 18px; bottom: 14px; }
+  #back a { color: #a392b7; text-decoration: none; border-bottom: 1px solid #443452; padding-bottom: 3px; margin-left: 14px; }
+  @media (max-width: 700px) {
+    .ov { padding: 24px 14px; align-items: safe center; }
+    .panel { padding: 26px 22px; width: 100%; }
+    #title .panel { width: 100%; padding: 32px 24px; display: block; }
+    h1 { font-size: 50px; }
+    #title .en { margin: 12px 0 20px; font-size: 10px; }
+    #title .lead { font-size: 12px; }
+    #stages { border-left: 0; padding: 22px 0 0; gap: 8px; }
+    #stages button.big { min-height: 64px; }
+    #title .keys { grid-template-columns: minmax(70px, auto) minmax(0, 1fr); font-size: 11px; gap: 8px 12px; }
+    #title .keys span { overflow-wrap: anywhere; }
+    #title .combos { margin-top: 18px; }
+    #back { position: fixed; font-size: 10px; bottom: 5px; }
+  }
+  @media (prefers-reduced-motion: reduce) { button, #banner { transition: none; } #call.on { animation-duration: .01s; } }
 </style>
 </head>
 <body>
@@ -87,7 +138,7 @@
   <button id="rNext" class="big">다음 무대</button><br>
   <button id="rRetry">다시</button><button id="rHome">처음으로</button>
 </div></div>
-<div id="back"><a href="../">← 검 한 자루</a></div>
+<div id="back"><a href="../">검 한 자루</a><a href="../horde/">천 번 베기</a></div>
 <pre id="err"></pre>
 <script type="module" src="src/main.js?v=mxhompx5"></script>
 </body>
