@@ -1,4 +1,16 @@
-# 검 한 자루 — ONE SWORD
+# 픽셀 게임 모음
+
+설치 없이 브라우저에서 즐기는 한국어 픽셀 게임 세 편입니다.
+
+| 게임 | 장르 | 플레이 | 기획 · 소스 |
+|---|---|---|---|
+| 검 한 자루 | 검 액션 · 로그라이트 | [바로 시작](https://parkhookjung-debug.github.io/pixel-game/) | [기획](DESIGN.md) · [src/](src/) |
+| 박자 주먹 | 리듬 격투 | [바로 시작](https://parkhookjung-debug.github.io/pixel-game/beat/) | [기획](beat/DESIGN.md) · [beat/](beat/) |
+| 천 번 베기 | 호드 서바이벌 | [바로 시작](https://parkhookjung-debug.github.io/pixel-game/horde/) | [기획](horde/DESIGN.md) · [horde/](horde/) |
+
+세 게임의 제목 화면에서 서로 이동할 수 있습니다. 검 한 자루는 WebGL2를 사용할 수 없으면 Canvas 2D로 자동 전환하며, 천 번 베기의 후처리는 `?fx=0`으로 끌 수 있습니다.
+
+## 검 한 자루 — ONE SWORD
 
 검 한 자루로 세상을 평정하는 탑다운 픽셀 액션 게임. 브라우저에서 바로 돌아간다 (WebGL2).
 
@@ -54,6 +66,7 @@
 세 번째 게임. 호드 서바이벌: 끝없이 밀려오는 무리를 베고, 보석으로 레벨을 올려 무기 7종(진화 7종)과 강화 10종을 쌓는다.
 10분을 버티면 달그림자 여왕, 베면 승리하고 무한 모드로 이어진다. 판이 끝나면 잿불로 영구 강화·캐릭터 풀기.
 어두운 밤 도트 위에 빛 버퍼·번짐·파티클을 얹는다(Canvas 2D, 480x270).
+비전·무기 특화·합체·캐릭터별 궁극기·성소·상인·업적·핏빛 달 난이도를 지원한다. 선택 가능한 WebGL 후처리로 색 보정·번짐·CRT를 더한다.
 플레이: https://parkhookjung-debug.github.io/pixel-game/horde/ · 기획: [horde/DESIGN.md](horde/DESIGN.md) · 점검: `node tools/test-horde.mjs`
 
 ## 실행
@@ -69,9 +82,12 @@ node tools/test-mobs.mjs   # 새 잡몹·정예·몰이 사건·보스 호위·�
 node tools/test-stages.mjs # 장의 길: 문·방 보상·상점·갈림길·시간의 문·비급·땅의 기믹 점검
 node tools/test-aim.mjs    # 마우스 조준·클릭 튕겨내기 점검
 node tools/test-sim.mjs    # 봇이 1장부터 5장 최종보스까지 진행되는지 점검
+node tools/test-beat.mjs   # 세 무대 클리어·박 판정·받아치기 점검
+node tools/test-horde.mjs  # 세 캐릭터 생존·성장·승리·추방·건너뛰기 점검
 ```
 
 배포: `node tools/bump.mjs`(캐시 무효화) → 커밋 → `git push origin main && git push origin main:gh-pages`.
+`node_modules/`와 개발 중 촬영한 `shots/`는 Git에서 제외한다. 배포에는 게임 소스·엔진·기획·검사 도구만 포함하며, 임시 영상과 자동화 로그는 올리지 않는다.
 WebGL2가 안 되는 기기에서는 자동으로 Canvas 2D 간이 렌더러로 실행된다 (`?lite=1`로 강제).
 
 ## 파일
