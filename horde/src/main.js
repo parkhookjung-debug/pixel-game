@@ -92,6 +92,7 @@ addEventListener('keydown', (e) => {
     if (e.code === 'Escape' || e.code === 'KeyP') pause(true);
     if (g && g.choice) choiceKey(e);
     if (e.code === 'KeyM') { sfx.setMuted(!sfx.muted); }
+    if (e.code === 'KeyV' && R) R.toggleCrt();
   } else if (mode === 'pause' && (e.code === 'Escape' || e.code === 'KeyP')) pause(false);
   else if (mode === 'title' && e.code === 'Enter') start();
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
