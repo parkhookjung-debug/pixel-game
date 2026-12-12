@@ -4,13 +4,13 @@ import {
   bakeScene, Z, rampFrom, buildPalette, registerPalette, hexToLinear,
   shapeRect, shapeBlob, formFlat, formRelief, patternOf, paintSurface, font, scaleFont, FONT_BOLD, FONT_UI,
 } from '../engine/pixelcore.js';
-import { ELEMS, ARCHS } from './data.js?v=mxhompx5';
-import { SPRITES, drawSprite, spritePixels } from './sprites.js?v=mxhompx5';
-import { drawParts, trail, part, elemBurst } from './pfx.js?v=mxhompx5';
-import { W, H, ARENA } from './sim.js?v=mxhompx5';
-import { FORMS, DYES, dyeOf } from './forge.js?v=mxhompx5';
-import { drawSkillProj, drawSkillFx, drawSkillUI, drawHiddenSkill } from './skillfx.js?v=mxhompx5';
-import { drawGameFx } from './gamefx.js?v=mxhompx5'; // 게임성 쪽 새 규칙의 그림 (보스 위험 지대·낙인·결계)
+import { ELEMS, ARCHS } from './data.js?v=mxk3zksr';
+import { SPRITES, drawSprite, spritePixels } from './sprites.js?v=mxk3zksr';
+import { drawParts, trail, part, elemBurst } from './pfx.js?v=mxk3zksr';
+import { W, H, ARENA } from './sim.js?v=mxk3zksr';
+import { FORMS, DYES, dyeOf } from './forge.js?v=mxk3zksr';
+import { drawSkillProj, drawSkillFx, drawSkillUI, drawHiddenSkill } from './skillfx.js?v=mxk3zksr';
+import { drawGameFx } from './gamefx.js?v=mxk3zksr'; // 게임성 쪽 새 규칙의 그림 (보스 위험 지대·낙인·결계)
 
 const TAU = Math.PI * 2;
 

@@ -1,8 +1,8 @@
 // 천 번 베기 — 그리기. 480x270 낮은 해상도에 그리고, 빛 버퍼를 곱한 뒤 빛나는 것(베기·눈·보석·불꽃)을 따로 얹고 번짐(bloom)을 더한다.
 // sim의 g를 읽기만 한다. g.ev는 main이 넘겨 주고 여기서 파티클로 바뀐다.
-import { canvas, heroFrames, SCARF, enemyFrames, pickArt, propArt, npcArt } from './art.js';
-import { AFFIX } from './data.js';
-import { makePost } from './post.js';
+import { canvas, heroFrames, SCARF, enemyFrames, pickArt, propArt, npcArt } from './art.js?v=mxk3zksr';
+import { AFFIX } from './data.js?v=mxk3zksr';
+import { makePost } from './post.js?v=mxk3zksr';
 
 export const W = 480, H = 270;
 const TAU = Math.PI * 2;

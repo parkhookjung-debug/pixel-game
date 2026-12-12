@@ -3,7 +3,7 @@
 // 참고: https://github.com/pixijs-userland/particle-emitter/tree/master/docs/examples
 // 외부 코드·텍스처·셰이더 없이 두 렌더러 공통 도형과 기존 팔레트만 사용한다.
 import { hexToLinear, Z } from '../engine/pixelcore.js';
-import { ELEMS } from './data.js?v=mxhompx5';
+import { ELEMS } from './data.js?v=mxk3zksr';
 
 const TAU = Math.PI * 2, INK = 0x06060c;
 const ADD = { blend: 'add', lit: false, gain: 1.12, z: 0 };

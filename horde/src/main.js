@@ -1,9 +1,9 @@
 // 천 번 베기 — 흐름·입력·화면 글자. 규칙은 sim.js, 그림은 render.js.
-import { createGame, step, pick, reroll, bot, botPick, embersOf, banish, skip } from './sim.js';
-import { WEAPONS, PASSIVES, CHARS, META, ENEMIES, GOAL, ULTS, ULT_NEED, HEAT, ARCANA, AFFIX } from './data.js';
-import { makeRenderer, W, H } from './render.js';
-import { iconCanvas, heroFrames } from './art.js';
-import { Sfx } from './audio.js';
+import { createGame, step, pick, reroll, bot, botPick, embersOf, banish, skip } from './sim.js?v=mxk3zksr';
+import { WEAPONS, PASSIVES, CHARS, META, ENEMIES, GOAL, ULTS, ULT_NEED, HEAT, ARCANA, AFFIX } from './data.js?v=mxk3zksr';
+import { makeRenderer, W, H } from './render.js?v=mxk3zksr';
+import { iconCanvas, heroFrames } from './art.js?v=mxk3zksr';
+import { Sfx } from './audio.js?v=mxk3zksr';
 
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
