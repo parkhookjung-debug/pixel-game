@@ -40,6 +40,12 @@
 판정 크기(`ENEMIES.r`, 무기 `range`·`area`)는 게임성 값. 화면 확인은 `horde/?auto=1&mute=1&ff=300`(봇이 5분까지 빨리 감은 뒤 플레이).
 후처리 `horde/src/post.js`(WebGL: 번짐·색 보정·샤프 바이리니어·CRT)는 디자인 쪽. WebGL이 안 되면 Canvas 2D로 자동 전환되니 그림을 바꾸면 기본과 `?fx=0` 두 경로를 다 본다.
 
+## 네 번째 게임: 합(合) (`murim/`)
+
+엔진 없이 Canvas 2D(지도 240x135, 결투 120x68 카메라 + DOM UI 480x270). 같은 역할 나누기: 게임성 = `murim/src/data.js` `sim.js` `main.js`의 흐름·문구 `tools/test-murim.mjs` `murim/DESIGN.md`,
+디자인 = `murim/src/art.js` 무사 도트(`HEADS`·`TORSO`·`LEGS`·`LOOKS`) `render.js` 배경·자세(`POSE`)·연출 `audio.js`, `murim/index.html` CSS. render는 sim을 읽기만 한다(한 합 결과 `res.fx`: `clash`·`hitX`·`hitY`·`block`·`counter`·`whiff`·`evade`·`scatter`·`stare`·`ult`·`open`·`qiX`·`qiY`, `res.ra/rb.taken`).
+화면 확인은 `murim/?mute=1&auto=1&fast=1`(봇이 강호행을 끝까지).
+
 ## 꼭 지킬 것
 
 - **색은 팔레트 안에서.** pixelcore는 최종 화면을 팔레트로 스냅한다. 새 색은 `src/render.js`의 `RAMP`에 램프로 넣는다.

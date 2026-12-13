@@ -1,12 +1,13 @@
 # 픽셀 게임 모음
 
-설치 없이 브라우저에서 즐기는 한국어 픽셀 게임 세 편입니다.
+설치 없이 브라우저에서 즐기는 한국어 픽셀 게임 네 편입니다.
 
 | 게임 | 장르 | 플레이 | 기획 · 소스 |
 |---|---|---|---|
 | 검 한 자루 | 검 액션 · 로그라이트 | [바로 시작](https://parkhookjung-debug.github.io/pixel-game/) | [기획](DESIGN.md) · [src/](src/) |
 | 박자 주먹 | 리듬 격투 | [바로 시작](https://parkhookjung-debug.github.io/pixel-game/beat/) | [기획](beat/DESIGN.md) · [beat/](beat/) |
 | 천 번 베기 | 호드 서바이벌 | [바로 시작](https://parkhookjung-debug.github.io/pixel-game/horde/) | [기획](horde/DESIGN.md) · [horde/](horde/) |
+| 합(合) | 무협 전략 TRPG | [바로 시작](https://parkhookjung-debug.github.io/pixel-game/murim/) | [기획](murim/DESIGN.md) · [murim/](murim/) |
 
 세 게임의 제목 화면에서 서로 이동할 수 있습니다. 검 한 자루는 WebGL2를 사용할 수 없으면 Canvas 2D로 자동 전환하며, 천 번 베기의 후처리는 `?fx=0`으로 끌 수 있습니다.
 
@@ -69,6 +70,13 @@
 비전·무기 특화·합체·캐릭터별 궁극기·성소·상인·업적·핏빛 달 난이도를 지원한다. 선택 가능한 WebGL 후처리로 색 보정·번짐·CRT를 더한다.
 플레이: https://parkhookjung-debug.github.io/pixel-game/horde/ · 기획: [horde/DESIGN.md](horde/DESIGN.md) · 점검: `node tools/test-horde.mjs`
 
+## 합(合) — 무림 대결록 (`murim/`)
+
+네 번째 게임. 무협지풍 전략 TRPG: 매 합마다 공격·수비·반격·운기·절초 중 하나를 내고, 상단·중단·하단 어디를 노리고 지킬지 겨룬다.
+상대의 기색은 안력 주사위(2d6)로 읽고, 적은 내 버릇을 읽는다. 강호 지도에서 결투·기연·객잔·은거고수를 골라 흑풍채 → 혈교 → 천마까지.
+문파 셋(화산·소림·개방), 무공 40여 개, 경지(삼류~화경), 기연 10개.
+플레이: https://parkhookjung-debug.github.io/pixel-game/murim/ · 기획: [murim/DESIGN.md](murim/DESIGN.md) · 점검: `node tools/test-murim.mjs`
+
 ## 실행
 
 정적 파일뿐이라 아무 정적 서버로 연다 (ES 모듈이라 `file://`로는 안 된다).
@@ -84,6 +92,7 @@ node tools/test-aim.mjs    # 마우스 조준·클릭 튕겨내기 점검
 node tools/test-sim.mjs    # 봇이 1장부터 5장 최종보스까지 진행되는지 점검
 node tools/test-beat.mjs   # 세 무대 클리어·박 판정·받아치기 점검
 node tools/test-horde.mjs  # 세 캐릭터 생존·성장·승리·추방·건너뛰기 점검
+node tools/test-murim.mjs  # 합: 주고받기 상성·기색·버릇 읽기·세 문파 강호행
 ```
 
 배포: `node tools/bump.mjs`(캐시 무효화) → 커밋 → `git push origin main && git push origin main:gh-pages`.
