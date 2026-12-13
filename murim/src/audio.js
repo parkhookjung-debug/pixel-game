@@ -61,6 +61,7 @@ export class Sfx {
       case 'win': [392, 440, 523, 587, 784].forEach((f, i) => this.pluck(f, i * 0.1, 0.11)); break;
       case 'lose': [294, 262, 220, 196].forEach((f, i) => this.pluck(f, i * 0.25, 0.11)); break;
       case 'coin': this.tone(1300, 1300, 0.08, 'square', 0.05); this.tone(1700, 1700, 0.15, 'square', 0.05, 0.06); break;
+      case 'combo': [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, f, 0.18, 'square', 0.05, i * 0.05)); break;
       case 'gong': this.tone(110, 108, 2.5, 'triangle', 0.25); this.tone(220 * 1.4, 218 * 1.4, 1.5, 'sine', 0.08); break;
     }
   }

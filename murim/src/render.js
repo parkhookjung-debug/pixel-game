@@ -1,7 +1,8 @@
 // 합(合) — 그리기. 240x135 도트 화면(정수 배율로 키움). 한국어 글자는 DOM(main.js).
 // render는 sim의 상태를 읽기만 한다. 한 합의 연출은 play(res)로 시작해 약 1.5초 동안 흐른다.
-import { canvas, parts, LOOKS, OUT } from './art.js?v=mxlgindd';
-import { ART } from './data.js?v=mxlgindd';
+import { canvas, parts, LOOKS, OUT } from './art.js?v=mxli4hzb';
+import { ART } from './data.js?v=mxli4hzb';
+const artOf = (a) => (typeof a === 'string' ? ART[a] : a);
 
 export const W = 240, H = 135;
 // 결투 장면은 120x68 카메라(지도·제목의 2배 확대)로 그려 무사가 크게 보이게 한다
@@ -158,10 +159,24 @@ export function drawFighter(x, f, bx, by, dir, pose, o = {}) {
   const sh = [tx + tor.w / 2 + 1, ty + 4];
   const back = ps.both ? [ps.hand[0] - 1, ps.hand[1]] : [-3, 7];
   { const [ax, ay] = S(sh[0] - 1, sh[1]); const [hx2, hy2] = S(sh[0] - 1 + back[0], sh[1] + back[1]); line(x, ax, ay, hx2, hy2, OUT, 3); line(x, ax, ay, hx2, hy2, shade(L.arm), 1); }
+  // 머리띠·머리카락 자락: 뒤로 나부낀다
+  if (L.ribbon && !o.flash) {
+    const t = o.t || 0, len = o.dash ? 6 : 4;
+    for (let i = 0; i < len; i++) {
+      const lx = hx + 1 - i - 1, lyy = hy + 4 + Math.sin(t * 9 - i * 0.9) * (0.6 + i * 0.25) + i * (o.dash ? 0.1 : 0.45);
+      const [px2, py2] = S(lx, lyy);
+      x.fillStyle = OUT; x.fillRect(Math.round(px2) - 1, Math.round(py2) - 1, 3, 3);
+    }
+    for (let i = 0; i < len; i++) {
+      const lx = hx + 1 - i - 1, lyy = hy + 4 + Math.sin(t * 9 - i * 0.9) * (0.6 + i * 0.25) + i * (o.dash ? 0.1 : 0.45);
+      const [px2, py2] = S(lx, lyy);
+      x.fillStyle = i % 3 === 2 ? shade(L.trim) : L.trim; x.fillRect(Math.round(px2), Math.round(py2), 1, 1);
+    }
+  }
   blit(legs, -legs.w / 2 + (ps.legs === 'lunge' ? 1 : 0), ly, o.flash);
   blit(tor, tx, ty, o.flash);
   blit(head, hx, hy, o.flash);
-  if (o.flash) return;
+  if (o.flash) return null;
   // 무기와 앞팔
   const wp = WEAP[f.w] || WEAP.sword;
   const [sx, sy] = S(sh[0], sh[1]);
@@ -186,6 +201,19 @@ export function drawFighter(x, f, bx, by, dir, pose, o = {}) {
   drawWeapon();
   x.fillStyle = OUT; x.fillRect(Math.round(hx3) - 2, Math.round(hy3) - 2, 4, 4);
   x.fillStyle = L.pal.s; x.fillRect(Math.round(hx3) - 1, Math.round(hy3) - 1, 2, 2);
+  return [hx3 + ca * (wp.len || 4), hy3 + sa * (wp.len || 4)];
+}
+// 덧칠하는 빛
+function glow(x, px, py, r, col, a = 0.5) {
+  const g = x.createRadialGradient(px, py, 0, px, py, r);
+  g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)');
+  x.save(); x.globalCompositeOperation = 'lighter'; x.globalAlpha = a; x.fillStyle = g; x.fillRect(px - r, py - r, r * 2, r * 2); x.restore();
+}
+function vignette(w, h) {
+  const c = canvas(w, h), x = c.getContext('2d');
+  const g = x.createRadialGradient(w / 2, h * 0.55, h * 0.35, w / 2, h * 0.55, w * 0.65);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(5,2,8,0.55)');
+  x.fillStyle = g; x.fillRect(0, 0, w, h); return c;
 }
 function shade(h) { const n = parseInt(h.slice(1), 16), r = (n >> 16) * 0.7, g = ((n >> 8) & 255) * 0.7, b = (n & 255) * 0.7; return `rgb(${r | 0},${g | 0},${b | 0})`; }
 
@@ -196,9 +224,10 @@ export function makeRenderer(view) {
   const vx = view.getContext('2d');
   const bgs = {};
   const bg = (k) => (bgs[k] ||= (k === 'map' || k === 'title' ? bakeBg(k) : bakeDuel(k)));
-  const R = { t: 0, anim: null, parts: [], arcs: [], rings: [], nums: [], shake: 0, flash: 0, flashCol: '#fff', ghosts: [], petals: [], scene: 'title', B: null, bgKind: 'inn', ambient: [] };
+  const vig = vignette(DW, DH);
+  const R = { t: 0, stop: 0, wipe: 0, trail: [], tips: { P: [], E: [] }, anim: null, parts: [], arcs: [], rings: [], nums: [], shake: 0, flash: 0, flashCol: '#fff', ghosts: [], petals: [], scene: 'title', B: null, bgKind: 'inn', ambient: [] };
 
-  const spark = (px, py, n, cols, sp = 60, g = 120, life = 0.5) => { for (let i = 0; i < n; i++) { const a = rand(0, TAU), v = rand(sp * 0.3, sp); R.parts.push({ x: px, y: py, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, g, life: rand(life * 0.5, life), max: life, col: cols[i % cols.length], s: Math.random() < 0.3 ? 2 : 1 }); } };
+  const spark = (px, py, n, cols, sp = 60, g = 120, life = 0.5) => { for (let i = 0; i < n; i++) { const a = rand(0, TAU), v = rand(sp * 0.3, sp); R.parts.push({ x: px, y: py, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, g, life: rand(life * 0.5, life), max: life, col: cols[i % cols.length], s: Math.random() < 0.3 ? 2 : 1, glow: i % 4 === 0 }); } };
   const num = (px, py, n, col) => R.nums.push({ x: px, y: py, s: String(n), col, life: 1.1 });
   const lineY = (l) => GROUND - [22, 14, 5][l ?? 1];
 
@@ -208,9 +237,8 @@ export function makeRenderer(view) {
   };
   R.busy = () => !!R.anim;
 
-  function roleOf(id) { const a = ART[id]; return a.t; }
   function poseAt(side, a, t) {
-    const res = a.res, id = side === 'P' ? res.pid : res.eid, art = ART[id], t0 = art.t;
+    const res = a.res, art = artOf(side === 'P' ? res.pid : res.eid), t0 = art.t;
     const mine = side === 'P' ? res.ra : res.rb;
     const won = (res.win === 'A') === (side === 'P') && res.win !== 'draw';
     const dir = side === 'P' ? 1 : -1;
@@ -237,7 +265,7 @@ export function makeRenderer(view) {
 
   function impact(a) {
     const res = a.res, B = a.B, fx = res.fx;
-    const pa = ART[res.pid], ea = ART[res.eid];
+    const pa = artOf(res.pid), ea = artOf(res.eid);
     const mid = ((R.pos?.P ?? PX) + (R.pos?.E ?? EX)) / 2;
     // 맞부딪힘
     if (fx.includes('clash')) { spark(mid, GROUND - 16, 18, ['#fff', '#ffe08a', '#ffb040'], 90); R.shake = Math.max(R.shake, 3); }
@@ -247,7 +275,7 @@ export function makeRenderer(view) {
       if (r.taken > 0) {
         const l = oart.ln ? oart.ln[0] : 1, hy = lineY(oart.t === 'ult' ? 1 : l);
         spark(cx, hy, 10 + Math.min(20, r.taken), ['#e02a3a', '#a01020', '#ff6a5a'], 70, 160, 0.7);
-        num(cx, GROUND - 36, r.taken, r.taken >= 20 ? '#ffd040' : '#ffffff');
+        num(cx, GROUND - 32, r.taken, r.taken >= 20 ? '#ffd040' : '#ffffff');
         R.shake = Math.max(R.shake, Math.min(7, 2 + r.taken / 6));
         R.arcs.push({ x: cx, y: hy, r: 9, a0: -1.2, a1: 1.2, dir: -dir, col: oart.t === 'ult' ? '#e0a0ff' : '#ffffff', life: 0.25, max: 0.25 });
       }
@@ -263,6 +291,8 @@ export function makeRenderer(view) {
       if (art.t === 'qi' && fx.includes('scatter') && r.lost) spark(cx, GROUND - 16, 20, ['#7ae08a', '#c0ffc8'], 70, 0, 0.6);
     }
     if (fx.includes('stare')) for (let i = 0; i < 6; i++) R.parts.push({ x: rand(-10, 20), y: rand(12, 44), vx: rand(80, 140), vy: rand(-5, 5), g: 0, life: 1.2, max: 1.2, col: '#d8d0c0', s: 1, streak: 1 });
+    // 연환초식: 금빛 고리
+    for (const [side, art] of [['P', pa], ['E', ea]]) if (art.comboN) { const cx = cur[side]; R.rings.push({ x: cx, y: GROUND - 14, r: 3, col: '#ffd040', life: 0.5, max: 0.5 }); R.rings.push({ x: cx, y: GROUND - 14, r: 8, col: '#fff0a0', life: 0.35, max: 0.35 }); spark(cx, GROUND - 14, 16, ['#ffd040', '#fff0a0'], 70, 30, 0.6); R.flash = Math.max(R.flash, 0.08); R.flashCol = '#ffe08a'; }
     // 절초
     for (const [side, art] of [['P', pa], ['E', ea]]) if (art.t === 'ult') ultFx(side, side === 'P' ? B.P.look : B.E.look, art);
   }
@@ -279,12 +309,13 @@ export function makeRenderer(view) {
   function drawDuel(dt) {
     const B = R.B; if (!B) return;
     x.drawImage(bg(R.bgKind), 0, 0);
+    fog(dt, false);
     ambientFx(dt);
     const a = R.anim;
     let ps = { pose: 'idle', dx: 0 }, es = { pose: 'idle', dx: 0 };
     if (a) {
-      a.t += dt;
-      if (!a.hit && a.t >= 0.45) { a.hit = true; impact(a); R.onImpact?.(a.res); }
+      if (R.stop > 0) R.stop -= dt; else a.t += dt;
+      if (!a.hit && a.t >= 0.45) { a.hit = true; impact(a); R.onImpact?.(a.res); const big = Math.max(a.res.ra.taken, a.res.rb.taken); R.stop = a.res.fx.includes('ult') ? 0.24 : a.res.fx.includes('counter') ? 0.14 : big > 0 ? 0.05 + Math.min(0.1, big / 250) : 0; }
       ps = poseAt('P', a, a.t); es = poseAt('E', a, a.t);
       if (a.t >= a.dur) { R.anim = null; R.onDone?.(a.res); }
     } else {
@@ -292,21 +323,53 @@ export function makeRenderer(view) {
     }
     for (const g of R.ghosts) { g.life -= dt; const f = g.side === 'P' ? B.P : B.E; x.globalAlpha = g.life / g.max * 0.5; drawFighter(x, f, g.x, GROUND, g.side === 'P' ? 1 : -1, 'def', { t: R.t }); x.globalAlpha = 1; }
     R.ghosts = R.ghosts.filter((g) => g.life > 0);
+    // 잔상: 돌진하는 동안 흰 실루엣을 남긴다
+    for (const [side, st] of [['P', ps], ['E', es]]) {
+      const bx0 = (side === 'P' ? PX : EX) + st.dx, prev = R.pos?.[side];
+      if (prev != null && Math.abs(bx0 - prev) > 0.6 && R.stop <= 0) R.trail.push({ side, x: bx0, pose: st.pose, life: 0.16, max: 0.16 });
+    }
+    for (const g of R.trail) { g.life -= dt; const f = g.side === 'P' ? B.P : B.E; x.globalAlpha = g.life / g.max * 0.35; drawFighter(x, f, g.x, GROUND, g.side === 'P' ? 1 : -1, g.pose, { t: R.t, flash: true }); }
+    x.globalAlpha = 1; R.trail = R.trail.filter((g) => g.life > 0);
     const dead = (f, s) => B.over && !a && s.pose === 'down';
-    x.globalAlpha = dead(B.E, es) ? 0.6 : 1;
     R.pos = { P: PX + ps.dx, E: EX + es.dx };
-    drawFighter(x, B.E, EX + es.dx, GROUND, -1, es.pose, { t: R.t, glow: es.glow, aura: es.aura || (B.E.mo >= 100 ? '#ff4050' : null), flash: es.flash });
+    const chainAura = (f, side) => (f.chain >= 3 ? '#ffd040' : null);
+    x.globalAlpha = dead(B.E, es) ? 0.6 : 1;
+    const te = drawFighter(x, B.E, EX + es.dx, GROUND, -1, es.pose, { t: R.t, glow: es.glow, aura: es.aura || (B.E.mo >= 100 ? '#ff4050' : chainAura(B.E)), flash: es.flash, dash: Math.abs(es.dx) > 4 });
     x.globalAlpha = dead(B.P, ps) ? 0.6 : 1;
-    drawFighter(x, B.P, PX + ps.dx, GROUND, 1, ps.pose, { t: R.t, glow: ps.glow, aura: ps.aura || (B.P.mo >= 100 ? '#c880ff' : null), flash: ps.flash });
+    const tp = drawFighter(x, B.P, PX + ps.dx, GROUND, 1, ps.pose, { t: R.t, glow: ps.glow, aura: ps.aura || (B.P.mo >= 100 ? '#c880ff' : chainAura(B.P)), flash: ps.flash, dash: Math.abs(ps.dx) > 4 });
     x.globalAlpha = 1;
+    // 칼끝 궤적
+    for (const [side, tip, st] of [['P', tp, ps], ['E', te, es]]) {
+      const h = R.tips[side];
+      if (tip && /atk|ult|wind/.test(st.pose)) h.push([tip[0], tip[1], 0.12]); 
+      for (const q of h) q[2] -= dt;
+      R.tips[side] = h.filter((q) => q[2] > 0).slice(-8);
+      const hh = R.tips[side];
+      for (let i = 1; i < hh.length; i++) { x.globalAlpha = Math.min(1, hh[i][2] * 8) * 0.8; line(x, hh[i - 1][0], hh[i - 1][1], hh[i][0], hh[i][1], i > hh.length - 3 ? '#ffffff' : '#a8d8ff', 2); }
+      x.globalAlpha = 1;
+      if (tip && st.glow) glow(x, tip[0], tip[1], 6, st.glow === '#ffffff' ? '#bfe0ff' : st.glow, 0.45);
+    }
+    // 가까운 안개
+    fog(dt, true);
     // 출혈 표시
     for (const [f, cx] of [[B.P, PX], [B.E, EX]]) if (f.bleed.length && Math.random() < 0.08) R.parts.push({ x: cx + rand(-4, 4), y: GROUND - 18, vx: 0, vy: 10, g: 80, life: 0.6, max: 0.6, col: '#a01020', s: 1 });
     fxLayer(dt);
   }
+  function fog(dt, near) {
+    const k = R.bgKind, col = k === 'bamboo' ? '#e8f0e0' : k === 'peak' ? '#ff6a5a' : '#8a7ab0';
+    const a = (k === 'bamboo' ? 0.16 : k === 'peak' ? 0.08 : 0.05) * (near ? 0.6 : 1);
+    x.fillStyle = col;
+    for (let i = 0; i < 3; i++) {
+      const y = (near ? 50 : 30) + i * 5, ox = ((R.t * (near ? 6 : 3) * (i + 1)) % DW);
+      x.globalAlpha = a * (1 - i * 0.25);
+      for (let j = -1; j < 2; j++) { const bx0 = ox + j * DW; x.beginPath(); x.ellipse(bx0 + 30, y, 40, 3 + i, 0, 0, TAU); x.ellipse(bx0 + 90, y + 2, 34, 2 + i, 0, 0, TAU); x.fill(); }
+    }
+    x.globalAlpha = 1;
+  }
   function ambientFx(dt) {
     const k = R.bgKind;
     if (k === 'inn') { // 등불
-      for (const lx of [22, 98]) { const f = 0.8 + Math.sin(R.t * 7 + lx) * 0.1, ly = 26; x.globalAlpha = 0.16 * f; x.fillStyle = '#ff9a40'; x.beginPath(); x.arc(lx, ly + 4, 11, 0, TAU); x.fill(); x.globalAlpha = 1; x.fillStyle = OUT; x.fillRect(lx - 3, ly, 7, 9); x.fillStyle = '#e83a2a'; x.fillRect(lx - 2, ly + 1, 5, 7); x.fillStyle = '#ffb040'; x.fillRect(lx - 1, ly + 3, 3, 3); x.fillStyle = OUT; x.fillRect(lx, ly - 5, 1, 5); }
+      for (const lx of [22, 98]) { const f = 0.8 + Math.sin(R.t * 7 + lx) * 0.1, ly = 26; glow(x, lx, ly + 4, 16, '#ff9a40', 0.35 * f); x.fillStyle = OUT; x.fillRect(lx - 3, ly, 7, 9); x.fillStyle = '#e83a2a'; x.fillRect(lx - 2, ly + 1, 5, 7); x.fillStyle = '#ffb040'; x.fillRect(lx - 1, ly + 3, 3, 3); x.fillStyle = OUT; x.fillRect(lx, ly - 5, 1, 5); }
     }
     if (Math.random() < dt * (k === 'peak' ? 8 : k === 'bamboo' ? 3 : 1.5)) {
       if (k === 'peak') R.ambient.push({ x: rand(0, DW), y: DH, vx: rand(-5, 5), vy: rand(-20, -10), life: 4, col: Math.random() < 0.5 ? '#ff6a3a' : '#ffb040' });
@@ -322,6 +385,7 @@ export function makeRenderer(view) {
       if (p.petal) p.x += Math.sin(R.t * 4 + p.y * 0.1) * 0.6;
       x.globalAlpha = Math.min(1, p.life / p.max * 2); x.fillStyle = p.col;
       if (p.streak) x.fillRect(Math.round(p.x), Math.round(p.y), 8, 1); else x.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s);
+      if (p.glow && p.life > p.max * 0.4) glow(x, p.x, p.y, 4, p.col, 0.35);
     }
     x.globalAlpha = 1;
     R.parts = R.parts.filter((p) => p.life > 0);
@@ -409,18 +473,27 @@ export function makeRenderer(view) {
     const duel = R.scene === 'duel';
     x = duel ? dx : bx;
     const w = duel ? DW : W, h = duel ? DH : H;
-    if (duel) drawDuel(dt);
+    if (duel) { drawDuel(dt); x.drawImage(vig, 0, 0); }
     else if (R.scene === 'map') drawMap(st.run, st.hover);
     else if (R.scene === 'title') drawTitle();
     else x.drawImage(bg('map'), 0, 0);
     if (R.flash > 0) { x.globalAlpha = Math.min(0.7, R.flash * 3); x.fillStyle = R.flashCol; x.fillRect(0, 0, w, h); x.globalAlpha = 1; R.flash -= dt; }
+    // 화면 전환: 먹물이 걷히듯 열린다
+    if (R.wipe > 0) {
+      const k = R.wipe / 0.5, rr = (1 - k) * Math.hypot(w, h) * 0.6;
+      x.fillStyle = '#0a0608'; x.beginPath(); x.rect(0, 0, w, h);
+      for (let i = 0; i < 14; i++) { const a = i / 14 * TAU, wob = 1 + Math.sin(i * 2.3 + R.t * 3) * 0.08; if (i === 0) x.moveTo(w / 2 + Math.cos(a) * rr * wob, h / 2 + Math.sin(a) * rr * wob); else x.lineTo(w / 2 + Math.cos(a) * rr * wob, h / 2 + Math.sin(a) * rr * wob); }
+      x.closePath(); x.fill('evenodd'); R.wipe -= dt;
+    }
     let sx = 0, sy = 0; if (R.shake > 0) { sx = Math.round(rand(-R.shake, R.shake) * 0.6); sy = Math.round(rand(-R.shake, R.shake) * 0.4); R.shake = Math.max(0, R.shake - dt * 30); }
     vx.imageSmoothingEnabled = false;
     vx.fillStyle = '#000'; vx.fillRect(0, 0, view.width, view.height);
     const k = view.width / w;
     vx.drawImage(duel ? dbuf : buf, sx * k, sy * k, w * k, h * k);
   };
-  R.clearFx = () => { R.parts = []; R.arcs = []; R.rings = []; R.nums = []; R.ghosts = []; R.anim = null; };
+  R.transition = () => { R.wipe = 0.5; };
+  R.potion = (id) => { const c = { geumchang: '#ff6a6a', daehwan: '#6ab0ff', bunno: '#ffb040', tusi: '#e0e0ff', cheolpi: '#c0c0a0', dokdan: '#7ae08a' }[id] || '#fff'; spark(R.pos?.P ?? PX, GROUND - 14, 24, [c, '#fff'], 40, -30, 0.9); };
+  R.clearFx = () => { R.trail = []; R.tips = { P: [], E: [] }; R.stop = 0; R.parts = []; R.arcs = []; R.rings = []; R.nums = []; R.ghosts = []; R.anim = null; };
   R.portrait = (look, w, pose = 'idle') => { // 문파 고르기 카드용 작은 그림
     const c = canvas(40, 40), cx = c.getContext('2d'); drawFighter(cx, { look, w }, 20, 36, 1, pose, { t: 0 }); return c;
   };

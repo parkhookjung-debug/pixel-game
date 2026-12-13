@@ -242,34 +242,38 @@ const TORSO = {
 };
 const LEGS = {
   stand: [
-    '.ppp..ppp...',
-    '.ppp..ppp...',
-    '.pp....pp...',
-    'kkk....kkk..',
+    '.rrrR.Rrrr..',
+    '.ppp...ppp..',
+    '.ppp...ppp..',
+    '.pp.....pp..',
+    '.pp.....pp..',
+    'kkk.....kkk.',
   ],
   lunge: [
-    '.pp....ppp..',
-    'pp......ppp.',
+    '.rrR...Rrr..',
+    '.pp.....ppp.',
     'pp.......pp.',
+    'pp........pp',
+    'p.........pp',
     'kk.......kkk',
   ],
   crouch: [
+    '.rrrR.Rrrr..',
     'ppp...pppp..',
     'pp......pp..',
     'kkk.....kkk.',
   ],
 };
-
 // 생김새: 머리·몸통·팔레트
 export const LOOKS = {
-  hwa: { head: 'hwa', torso: 'robe', pal: { h: '#20202c', H: '#3a3a50', s: '#f0c8a0', S: '#c08c68', e: '#1a1018', g: '#e04a6a', r: '#e8e4dc', R: '#b8b0a8', b: '#d0405a', p: '#3a3a4c', k: '#1c1820' }, arm: '#e8e4dc', trim: '#e04a6a' },
+  hwa: { head: 'hwa', torso: 'robe', pal: { h: '#20202c', H: '#3a3a50', s: '#f0c8a0', S: '#c08c68', e: '#1a1018', g: '#e04a6a', r: '#e8e4dc', R: '#b8b0a8', b: '#d0405a', p: '#3a3a4c', k: '#1c1820' }, arm: '#e8e4dc', trim: '#e04a6a', ribbon: 1 },
   so: { head: 'so', torso: 'monk', pal: { h: '#20202c', s: '#e8b888', S: '#b88458', e: '#1a1018', g: '#b8341c', r: '#e89a2a', R: '#b06a14', b: '#7a3a14', p: '#c87a20', k: '#4a2a14' }, arm: '#e8b888', trim: '#b8341c' },
   gae: { head: 'gae', torso: 'rags', pal: { h: '#3a2a1c', H: '#5a4630', s: '#e0b48c', S: '#a87c5c', e: '#1a1018', g: '#8a9a5a', r: '#9a8a6a', R: '#6a5c44', b: '#5a3a1c', p: '#6a6048', k: '#2a2018' }, arm: '#9a8a6a', trim: '#8a9a5a' },
-  bandit: { head: 'bandit', torso: 'robe', pal: { h: '#2a1c14', m: '#3c3c34', M: '#56564a', s: '#d8a47c', S: '#a87450', e: '#1a1018', r: '#5a4a3a', R: '#3c3024', b: '#8a2a1c', p: '#3a3428', k: '#1c1610' }, arm: '#5a4a3a', trim: '#8a2a1c' },
+  bandit: { head: 'bandit', torso: 'robe', pal: { h: '#2a1c14', m: '#3c3c34', M: '#56564a', s: '#d8a47c', S: '#a87450', e: '#1a1018', r: '#5a4a3a', R: '#3c3024', b: '#8a2a1c', p: '#3a3428', k: '#1c1610' }, arm: '#5a4a3a', trim: '#8a2a1c', ribbon: 1 },
   brute: { head: 'brute', torso: 'heavy', pal: { h: '#2a1c14', s: '#c8946c', S: '#98643c', e: '#1a1018', r: '#4a3a30', R: '#30241c', b: '#6a1c14', p: '#3a3024', k: '#1c1610' }, arm: '#c8946c', trim: '#6a1c14' },
   ronin: { head: 'ronin', torso: 'robe', pal: { h: '#1c1c24', m: '#b89a5a', M: '#8a6c3a', s: '#e0b48c', S: '#a87c5c', e: '#1a1018', r: '#4a5a6c', R: '#30404c', b: '#2a2a34', p: '#2c3440', k: '#1c1820' }, arm: '#4a5a6c', trim: '#2a2a34' },
   chief: { head: 'chief', torso: 'heavy', pal: { h: '#1c1410', H: '#3a2a20', s: '#d09c74', S: '#a06c48', e: '#e02a2a', r: '#2c2c2c', R: '#1a1a1a', b: '#a02a1c', p: '#3a2a20', k: '#141010' }, arm: '#2c2c2c', trim: '#a02a1c' },
-  cult: { head: 'cult', torso: 'cape', pal: { h: '#1c1418', m: '#8a1c24', M: '#b02a34', s: '#e0b8a0', S: '#a8806c', e: '#1a1018', g: '#e0b04a', r: '#2a1418', R: '#6a1418', b: '#b02a34', p: '#1c1014', k: '#100a0c' }, arm: '#2a1418', trim: '#b02a34' },
+  cult: { head: 'cult', torso: 'cape', pal: { h: '#1c1418', m: '#8a1c24', M: '#b02a34', s: '#e0b8a0', S: '#a8806c', e: '#1a1018', g: '#e0b04a', r: '#2a1418', R: '#6a1418', b: '#b02a34', p: '#1c1014', k: '#100a0c' }, arm: '#2a1418', trim: '#b02a34', ribbon: 1 },
   assassin: { head: 'assassin', torso: 'robe', pal: { m: '#24242c', s: '#d8b090', S: '#a88060', e: '#e8e04a', r: '#2a2c34', R: '#1a1c22', b: '#3c6a3a', p: '#1c1e24', k: '#101014' }, arm: '#2a2c34', trim: '#3c6a3a' },
   elder: { head: 'elder', torso: 'cape', pal: { h: '#e0dcd4', H: '#ffffff', s: '#d8b090', S: '#a88060', e: '#c0202a', g: '#e0b04a', r: '#5a1420', R: '#3a0c14', b: '#e0b04a', p: '#2a0c10', k: '#140608' }, arm: '#5a1420', trim: '#e0b04a' },
   bloodlord: { head: 'bloodlord', torso: 'cape', pal: { h: '#140c10', H: '#2a1c22', s: '#e8c8b8', S: '#b8988c', e: '#ff2a3a', g: '#e0b04a', r: '#8a0c1c', R: '#4a0610', b: '#e0b04a', p: '#2a0610', k: '#100406' }, arm: '#8a0c1c', trim: '#e0b04a' },

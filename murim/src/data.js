@@ -46,6 +46,10 @@ export const ARTS = [
   T('mangae', '매화만개', 'hwa', 'atk', { ln: [2], fake: 0, pow: 12, cost: 9, spd: 4, tag: { feint: 1 }, d: '허초. 기색은 상단으로 보이나 하단을 찌른다.' }),
   T('amhyang', '암향표', 'hwa', 'def', { cov: [0, 1, 2], blk: 1, cost: 12, tag: { evade: 1 }, d: '향기처럼 사라진다. 모든 공격과 절초를 피한다.' }),
   T('nagyeong', '매화낙영', 'hwa', 'ctr', { cov: [0, 1], pow: 12, cost: 9, d: '상단·중단 공격을 받아 꽃잎처럼 흩어 되친다.' }),
+  T('chilmae', '칠매검', 'hwa', 'atk', { ln: [1], pow: 7, cost: 2, spd: 4, d: '가볍고 빠른 일곱 번의 찌르기.' }),
+  T('cheongpung', '청풍일검', 'hwa', 'atk', { ln: [0], pow: 15, cost: 10, spd: 4, d: '맑은 바람처럼 정수리를 가른다.' }),
+  T('geommak', '매화검막', 'hwa', 'def', { cov: [0, 1], blk: 0.75, cost: 3, d: '검막을 친다. 상단·중단.' }),
+  T('nakhwa', '낙화유수', 'hwa', 'ctr', { cov: [2], pow: 12, cost: 6, d: '하단 공격을 흘려 물처럼 되친다.' }),
   T('hwa_ult', '매화향만리', 'hwa', 'ult', { pow: 34, d: '절초. 천지에 매화가 핀다. 수비는 절반만 막고, 회피만이 피한다.' }),
 
   // 소림사 — 단단한 수비와 반격
@@ -56,14 +60,22 @@ export const ARTS = [
   T('cheolpo', '철포삼', 'so', 'def', { cov: [1, 2], blk: 0.9, cost: 4, d: '중단·하단을 쇠처럼 막는다.' }),
   T('budong', '금강부동', 'so', 'ctr', { cov: [0, 1, 2], pow: 8, cost: 12, d: '어느 선으로 오든 받아친다. 위력은 낮다.' }),
   T('bantan', '반탄강기', 'so', 'ctr', { cov: [0, 1], pow: 14, cost: 10, d: '상단·중단 공격을 그대로 튕겨 돌려준다.' }),
+  T('bokho', '복호권', 'so', 'atk', { ln: [0], pow: 11, cost: 4, spd: 2, d: '호랑이를 엎는 위에서 아래로의 주먹.' }),
+  T('yongjo', '용조수', 'so', 'atk', { ln: [2], pow: 13, cost: 8, spd: 3, tag: { brk: 1 }, d: '용의 발톱. 하단을 할퀴며 수비를 찢는다.' }),
+  T('nahanjin', '나한진', 'so', 'def', { cov: [0, 1, 2], blk: 0.6, cost: 2, d: '어느 선이든 덮는 가벼운 수비.' }),
+  T('dalma', '달마검', 'so', 'ctr', { cov: [1, 2], pow: 12, cost: 8, d: '중단·하단을 받아치는 선종의 검.' }),
   T('so_ult', '여래신장', 'so', 'ult', { pow: 38, d: '절초. 하늘에서 거대한 손바닥이 내려온다.' }),
 
   // 개방 — 봉과 장력, 상대를 읽는다
   T('bongta', '봉타쌍견', 'gae', 'atk', { ln: [2], pow: 9, cost: 4, spd: 4, d: '타구봉으로 두 다리를 친다.' }),
-  T('hangryong', '항룡유회', 'gae', 'atk', { ln: [1], pow: 18, cost: 15, spd: 2, tag: { brk: 1 }, d: '항룡십팔장. 수비째 밀어붙인다.' }),
+  T('hangryong', '항룡유회', 'gae', 'atk', { ln: [1], pow: 18, cost: 12, spd: 2, tag: { brk: 1 }, d: '항룡십팔장. 수비째 밀어붙인다.' }),
   T('gyeonryong', '견룡재전', 'gae', 'atk', { ln: [0], fake: 2, pow: 11, cost: 8, spd: 3, tag: { feint: 1 }, d: '허초. 기색은 하단으로 보이나 머리를 친다.' }),
   T('soyo', '소요보', 'gae', 'def', { cov: [0, 1, 2], blk: 1, cost: 11, tag: { evade: 1 }, d: '취한 듯 비틀거리며 모든 공격을 피한다.' }),
-  T('jeonja', '전자결', 'gae', 'ctr', { cov: [1, 2], pow: 10, cost: 8, tag: { stun: 1 }, d: '봉으로 감아 묶는다. 성공하면 다음 합에 상대 수가 다 보인다.' }),
+  T('jeonja', '전자결', 'gae', 'ctr', { cov: [1, 2], pow: 12, cost: 8, tag: { stun: 1 }, d: '봉으로 감아 묶는다. 성공하면 다음 합에 상대 수가 다 보인다.' }),
+  T('gyeongu', '견구식', 'gae', 'atk', { ln: [1], pow: 9, cost: 3, spd: 3, d: '개를 쫓는 봉. 단순하지만 끈질기다.' }),
+  T('ssangryong', '쌍룡취수', 'gae', 'atk', { ln: [0, 2], pow: 12, cost: 10, spd: 3, tag: { multi: 1 }, d: '위아래를 함께 친다. 상단·하단을 다 막아야 한다.' }),
+  T('banja', '반자결', 'gae', 'ctr', { cov: [0, 1], pow: 11, cost: 7, d: '타구봉 반자결. 상단·중단 공격을 되감아 친다.' }),
+  T('chwibo', '취팔선보', 'gae', 'def', { cov: [1, 2], blk: 0.7, cost: 2, d: '술 취한 걸음. 중단·하단.' }),
   T('gae_ult', '비룡재천', 'gae', 'ult', { pow: 36, d: '절초. 용이 하늘로 솟구친다.' }),
 
   // 기연으로 얻는 무공(문파 무관)
@@ -104,24 +116,24 @@ export const SCHOOLS = [
     who: '청명', title: '화산파 이대제자',
     d: '빠른 검과 허초. 먼저 베고, 속여서 벤다.',
     stats: { str: 3, agi: 5, ins: 3, nei: 4 },
-    deck: ['jjireum', 'makgi', 'nakmae', 'mangae', 'nagyeong'],
-    learn: ['isipsa', 'amhyang'], ult: 'hwa_ult',
+    deck: ['jjireum', 'jjireum', 'ssul', 'makgi', 'makgi', 'heulgi', 'nakmae', 'mangae', 'nagyeong'],
+    learn: ['isipsa', 'amhyang', 'chilmae', 'cheongpung', 'geommak', 'nakhwa', 'nakmae', 'mangae', 'nagyeong'], ult: 'hwa_ult',
   },
   {
     id: 'so', n: '소림사', w: 'fist', look: 'so',
     who: '혜광', title: '소림 나한당 속가제자',
     d: '금강불괴의 몸. 막고, 받아치고, 한 방으로 끝낸다.',
     stats: { str: 5, agi: 3, ins: 2, nei: 5 },
-    deck: ['nahan', 'sotoe', 'cheolpo', 'geumjong', 'bantan'],
-    learn: ['geumgang', 'budong'], ult: 'so_ult',
+    deck: ['nahan', 'nahan', 'sotoe', 'cheolpo', 'makgi', 'geumjong', 'bantan', 'heulgi', 'jjireum'],
+    learn: ['geumgang', 'budong', 'bokho', 'yongjo', 'nahanjin', 'dalma', 'nahan', 'sotoe', 'cheolpo', 'bantan'], ult: 'so_ult',
   },
   {
     id: 'gae', n: '개방', w: 'staff', look: 'gae',
     who: '취개', title: '개방 오결제자',
     d: '눈치와 봉술. 상대를 읽고, 묶고, 장력으로 민다.',
-    stats: { str: 4, agi: 3, ins: 5, nei: 3 },
-    deck: ['bongta', 'ssul', 'makgi', 'gyeonryong', 'jeonja'],
-    learn: ['hangryong', 'soyo'], ult: 'gae_ult',
+    stats: { str: 4, agi: 4, ins: 5, nei: 3 },
+    deck: ['bongta', 'bongta', 'gyeongu', 'ssul', 'makgi', 'chwibo', 'gyeonryong', 'jeonja', 'heulgi'],
+    learn: ['hangryong', 'soyo', 'gyeongu', 'ssangryong', 'banja', 'chwibo', 'bongta', 'gyeonryong', 'jeonja'], ult: 'gae_ult',
   },
 ];
 export const SCHOOL = Object.fromEntries(SCHOOLS.map((s) => [s.id, s]));
@@ -135,10 +147,10 @@ export const FOES = {
   dobu: { n: '흑풍채 도부수', look: 'brute', w: 'axe', hp: 52, qi: 20, st: { str: 4, agi: 1, ins: 1, nei: 2 }, hide: 0,
     deck: ['dokki', 'makhwi', 'makgi', 'jo'], ai: { atk: 5, def: 2, ctr: 0, qi: 2 }, smart: 0.15,
     say: ['도끼 맛을 보여주마!'], die: '이, 이럴 수가…' },
-  nangin: { n: '낭인 검객', look: 'ronin', w: 'sword', hp: 64, qi: 30, st: { str: 3, agi: 4, ins: 3, nei: 3 }, hide: 1,
+  nangin: { n: '낭인 검객', look: 'ronin', w: 'sword', hp: 56, qi: 30, st: { str: 3, agi: 4, ins: 3, nei: 3 }, hide: 1,
     deck: ['baldo', 'jjireum', 'makgi', 'heulgi', 'ssul'], ai: { atk: 4, def: 2, ctr: 2, qi: 2 }, smart: 0.4,
     say: ['검을 뽑았으면 하나는 쓰러져야지.'], die: '좋은 검이었다…' },
-  magwang: { n: '흑풍채주 마광', title: '철혈도', look: 'chief', w: 'saber', hp: 110, qi: 40, st: { str: 4, agi: 3, ins: 2, nei: 4 }, hide: 1,
+  magwang: { n: '흑풍채주 마광', title: '철혈도', look: 'chief', w: 'saber', hp: 95, qi: 40, st: { str: 4, agi: 3, ins: 2, nei: 4 }, hide: 1,
     deck: ['chiljeol', 'dokki', 'makhwi', 'makgi', 'heulgi', 'balgeol', 'jo', 'bandit_ult'], ai: { atk: 5, def: 2, ctr: 2, qi: 2 }, smart: 0.45, boss: 1,
     say: ['흑풍채를 건드린 대가는 목숨이다!'], die: '강호는… 넓구나…' },
 
@@ -164,7 +176,7 @@ export const FOES = {
   jwasa: { n: '천마 좌사 묵령', look: 'demon', w: 'palm', hp: 125, qi: 70, st: { str: 5, agi: 5, ins: 6, nei: 7 }, hide: 3,
     deck: ['hangryong', 'cheonma', 'geongon', 'geumjong', 'heupseong', 'jo'], ai: { atk: 3, def: 3, ctr: 3, qi: 2 }, smart: 0.8,
     say: ['교주님을 뵐 자격이 있는지 보자.'], die: '자격은… 있었군.' },
-  cheonma: { n: '천마', title: '천마신교 교주', look: 'heavenly', w: 'sword', hp: 210, qi: 80, st: { str: 5, agi: 5, ins: 7, nei: 8 }, hide: 3,
+  cheonma: { n: '천마', title: '천마신교 교주', look: 'heavenly', w: 'sword', hp: 180, qi: 80, st: { str: 5, agi: 5, ins: 7, nei: 8 }, hide: 3,
     deck: ['cheonma', 'ilyang', 'cheonma_ctr', 'geumjong', 'gwiyeong', 'heupseong', 'jo', 'cheonma_ult'], ai: { atk: 4, def: 2, ctr: 3, qi: 2 }, smart: 0.85, boss: 1,
     phase2: { at: 0.5, say: '재미있구나. 천마신공 십이성을 보여주마.', str: 2, agi: 1, gain: 50 },
     say: ['천하에 나를 막을 자, 아직 없다.'], die: '하늘 밖에… 하늘이 있었구나.' },
@@ -185,18 +197,15 @@ export const NODES = {
   fight: { n: '결투', k: '戰' },
   elite: { n: '고수', k: '強' },
   event: { n: '기연', k: '奇' },
-  inn: { n: '객잔', k: '店' },
+  shop: { n: '객잔', k: '店' },
+  rest: { n: '수련터', k: '修' },
   master: { n: '은거고수', k: '師' },
   boss: { n: '숙적', k: '仇' },
 };
 
-// 객잔에서 파는 것
-export const SHOP = [
-  { id: 'rest', n: '하룻밤 묵기', d: '체력과 상처를 모두 회복', price: 30 },
-  { id: 'salve', n: '금창약', d: '체력 30 회복', price: 15 },
-  { id: 'pill', n: '소환단', d: '최대 체력 +10', price: 45 },
-  { id: 'book', n: '낡은 비급', d: '무공 셋 중 하나를 익힌다', price: 55 },
-];
+// 객잔(상점) 가격
+export const PRICE = { common: 45, school: 60, rare: 90, relic: 150, remove: 50, removeUp: 25, enchant: 70, rest: 40 };
+export const HAND = 5;
 
 // ── 기연(사건): 2d6 + 능력치 ≥ 목표면 성공 ──
 // 결과 키: hp, maxhp, maxqi, silver, xp, stat:{}, art:'rare'|'school'|id, fight:foeId, ambush
@@ -266,3 +275,98 @@ export const EVENTS = [
 
 export const DRUNK = { n: '취한 무사', look: 'ronin', w: 'sword', hp: 40, qi: 20, st: { str: 3, agi: 2, ins: 1, nei: 2 }, hide: 0,
   deck: ['makhwi', 'jjireum', 'makgi', 'ssul', 'jo'], ai: { atk: 5, def: 1, ctr: 1, qi: 2 }, smart: 0.05, say: ['끄윽, 덤벼라!'], die: '술이… 깬다…', reward: 25 };
+
+
+// ── 연환(콤보) ──
+// 1) 연환 수: 합을 이길 때마다 +1, 지면 0. 피해 ×(1 + 0.08 × 연환), 최대 6.
+// 2) 연환초식: 직전에 낸 수들과 지금 내는 수가 순서대로 맞으면 지금 초식이 강해진다.
+//    seq의 각 칸: 종류('atk'·'def'·'ctr'·'qi'), 'feint'(허초 공격), 또는 초식 id.
+export const CHAIN_MAX = 6, CHAIN_K = 0.08;
+export const COMBOS = [
+  { id: 'hubal', n: '후발제인', seq: ['def', 'ctr', 'atk'], fx: { mul: 1.6 }, d: '수비 → 반격 → 공격. 마지막 공격 위력 ×1.6' },
+  { id: 'samgyeok', n: '연환삼격', seq: ['atk', 'atk', 'atk'], fx: { mul: 1.5, spd: 2 }, d: '공격 셋을 잇는다. 셋째 공격 위력 ×1.5, 빠르기 +2' },
+  { id: 'chukgi', n: '축기일격', seq: ['qi', 'qi', 'atk'], fx: { mul: 1.5, brk: 1 }, d: '운기 둘 뒤 공격. 위력 ×1.5, 파쇄' },
+  { id: 'yuin', n: '유인책', seq: ['def', 'def', 'ctr'], fx: { covAll: 1, mul: 1.3 }, d: '수비 둘 뒤 반격. 모든 선을 받아치고 위력 ×1.3' },
+  { id: 'heosil', n: '허실상생', seq: ['feint', 'atk'], fx: { spd: 2, mul: 1.25 }, d: '허초 뒤 공격. 빠르기 +2, 위력 ×1.25' },
+  { id: 'unsu', n: '운수행공', seq: ['def', 'qi'], fx: { gain: 12 }, d: '수비 뒤 운기. 내공 +12 더' },
+  { id: 'maehwa', n: '매화이절', s: 'hwa', seq: ['nakmae', 'mangae'], fx: { mul: 1.8, bleed: 2 }, d: '낙매 → 매화만개. 위력 ×1.8, 출혈' },
+  { id: 'cheongpung2', n: '청풍명월', s: 'hwa', seq: ['chilmae', 'cheongpung'], fx: { spd: 3, mul: 1.4 }, d: '칠매검 → 청풍일검. 빠르기 +3, 위력 ×1.4' },
+  { id: 'geumgang2', n: '금강반탄', s: 'so', seq: ['cheolpo', 'bantan'], fx: { mul: 2, covAll: 1 }, d: '철포삼 → 반탄강기. 모든 선을 튕기고 위력 ×2' },
+  { id: 'nahan2', n: '나한복호', s: 'so', seq: ['nahan', 'bokho'], fx: { mul: 1.6, brk: 1 }, d: '나한권 → 복호권. 위력 ×1.6, 파쇄' },
+  { id: 'tagu', n: '타구항룡', s: 'gae', seq: ['jeonja', 'hangryong'], fx: { mul: 1.8 }, d: '전자결 → 항룡유회. 위력 ×1.8' },
+  { id: 'tagu2', n: '봉타쌍룡', s: 'gae', seq: ['bongta', 'ssangryong'], fx: { mul: 1.5, stun: 1 }, d: '봉타쌍견 → 쌍룡취수. 위력 ×1.5, 간파' },
+];
+
+// ── 각인(카드에 새기는 문양) ──
+export const ENCH = {
+  ye: { n: '예', k: '銳', d: '위력 +3', for: ['atk', 'ctr'], pow: 3 },
+  jil: { n: '질', k: '疾', d: '빠르기 +1', for: ['atk'], spd: 1 },
+  gyeong: { n: '경', k: '輕', d: '내공 −3', for: ['atk', 'def', 'ctr'], cost: -3 },
+  gyeon: { n: '견', k: '堅', d: '막기 +15%', for: ['def'], blk: 0.15 },
+  heup: { n: '흡', k: '吸', d: '맞히면 체력 +3', for: ['atk', 'ctr'], vamp: 3 },
+  yeon: { n: '연', k: '連', d: '이기면 연환 +1 더', for: ['atk', 'def', 'ctr'], chain: 1 },
+  yeong: { n: '영', k: '影', d: '반격당해도 받는 피해 절반', for: ['atk'], ctrRes: 1 },
+};
+
+// ── 법보(유물) ──
+// 장비처럼 들고 다니며 늘 효과가 있다. mod 키는 sim의 fighter.mod로 들어간다.
+export const RELICS = [
+  { id: 'susil', n: '청강 수실', k: '纓', d: '공격 위력 +2', mod: { atkPow: 2 } },
+  { id: 'cheonjam', n: '천잠사 장갑', k: '手', d: '반격 위력 +3', mod: { ctrPow: 3 } },
+  { id: 'cheolgap', n: '철갑 팔찌', k: '甲', d: '수비가 막는 비율 +10%', mod: { blk: 0.1 } },
+  { id: 'yeomju', n: '흑요석 염주', k: '珠', d: '운기조식 내공 +8', mod: { qiGain: 8 } },
+  { id: 'biyeon', n: '비연보 신', k: '靴', d: '신법 +1', stat: { agi: 1 } },
+  { id: 'seochal', n: '사부의 서찰', k: '書', d: '손패 +1장', mod: { hand: 1 } },
+  { id: 'hyeolok', n: '혈옥', k: '血', d: '출혈 피해 +1, 내 출혈 면역', mod: { bleedAdd: 1, bleedImm: 1 } },
+  { id: 'buchae', n: '묵향 부채', k: '扇', d: '기색 판정 +2', mod: { read: 2 } },
+  { id: 'dongjeon', n: '낡은 엽전', k: '錢', d: '결투 은자 +50%', run: { silverMul: 0.5 } },
+  { id: 'danjeon', n: '단전 옥', k: '玉', d: '결투를 내공 가득 찬 채로 시작', mod: { startQi: 1 } },
+  { id: 'yongrin', n: '용린 조각', k: '鱗', d: '결투를 기세 30으로 시작', mod: { startMo: 30 } },
+  { id: 'geumsa', n: '금사갑', k: '衣', d: '결투 첫 합에 받는 피해 절반', mod: { firstHalf: 1 } },
+  { id: 'gurong', n: '구룡패', k: '牌', d: '연환초식을 쓰면 기세 +15', mod: { comboMo: 15 } },
+  { id: 'pacheon', n: '파천 도편', k: '刀', d: '파쇄 공격 위력 +5', mod: { brkPow: 5 } },
+  { id: 'hwando', n: '환단 주머니', k: '囊', d: '결투가 끝나면 체력 +6', run: { postHeal: 6 } },
+  { id: 'hogu', n: '호구 목걸이', k: '虎', d: '연환이 3 이상이면 받는 피해 −20%', mod: { chainGuard: 1 } },
+  { id: 'cheongi', n: '천기 산가지', k: '算', d: '매 합 손패를 1번 다시 뽑을 수 있다', mod: { redraw: 1 } },
+  { id: 'jusa', n: '주사 부적', k: '符', d: '연환 최대 +3, 연환 배율 +2%씩', mod: { chainMax: 3, chainK: 0.02 } },
+];
+export const RELIC = Object.fromEntries(RELICS.map((r) => [r.id, r]));
+
+// ── 단약(물약): 결투 중 언제든 한 번에 하나, 합을 쓰지 않는다. 3개까지 ──
+export const POTIONS = [
+  { id: 'geumchang', n: '금창약', k: '瘡', d: '체력 +22', price: 25 },
+  { id: 'daehwan', n: '대환단', k: '丹', d: '내공을 가득 채운다', price: 30 },
+  { id: 'bunno', n: '분노단', k: '怒', d: '기세 +50', price: 35 },
+  { id: 'tusi', n: '투시단', k: '眼', d: '이번 합 상대의 수가 다 보인다', price: 30 },
+  { id: 'cheolpi', n: '철피단', k: '皮', d: '이번 합 받는 피해 절반', price: 30 },
+  { id: 'dokdan', n: '산공독', k: '毒', d: '상대에게 출혈 4 (3합)', price: 30 },
+];
+export const POTION = Object.fromEntries(POTIONS.map((p) => [p.id, p]));
+
+// ── 기인(奇人): 장을 시작할 때 셋 중 한 명이 큰 선물을 준다 (대가가 따르기도 한다) ──
+export const ANCIENTS = [
+  { id: 'cheongi', n: '천기노인', d: '"운명은 정해져 있지 않다."', gifts: [
+    { n: '천기를 엿본다', d: '법보 하나', give: { relic: 1 } },
+    { n: '각인을 새긴다', d: '무공 둘에 각인', give: { enchant: 2 } },
+  ] },
+  { id: 'geomseong', n: '검성 독고', d: '"검은 손이 아니라 마음으로 쥔다."', gifts: [
+    { n: '검의 이치', d: '무공 둘을 강화', give: { upgrade: 2 } },
+    { n: '한 수 지도', d: '희귀 무공 셋 중 하나', give: { rare: 1 } },
+  ] },
+  { id: 'uiseon', n: '의선 화타', d: '"몸이 먼저다."', gifts: [
+    { n: '침술', d: '최대 체력 +15, 모두 회복', give: { maxhp: 15, heal: 999 } },
+    { n: '약낭', d: '단약 셋', give: { potions: 3 } },
+  ] },
+  { id: 'gwigok', n: '귀곡자', d: '"버려야 얻는다."', gifts: [
+    { n: '군더더기를 덜어낸다', d: '무공 둘을 버린다', give: { remove: 2 } },
+    { n: '세상의 이치', d: '능력치 2점', give: { points: 2 } },
+  ] },
+  { id: 'mado', n: '마도인', d: '"힘을 원하나? 대가는 피다."', gifts: [
+    { n: '마공의 유혹', d: '법보 둘, 최대 체력 −12', give: { relic: 2, maxhp: -12 } },
+    { n: '피의 맹세', d: '모든 공격 무공에 「예」 각인, 체력 −20', give: { enchantAll: 'ye', hp: -20 } },
+  ] },
+  { id: 'jangmun', n: '무당 장문인', d: '"부드러움이 굳셈을 이긴다."', gifts: [
+    { n: '태극의 이치', d: '수비·반격 무공을 모두 강화', give: { upgradeType: ['def', 'ctr'] } },
+    { n: '은자 120', d: '노자로 쓰게', give: { silver: 120 } },
+  ] },
+];

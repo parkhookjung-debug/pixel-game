@@ -1,6 +1,6 @@
 // 합(合) 점검: 주고받기 상성, 기색(허초), 상대 버릇 읽기, 세 문파 봇이 강호행을 끝까지 가는지.
-import { resolve, fighter, readTell, choose, botRun, newRun, newBattle, playTurn, botMove, usable } from '../murim/src/sim.js';
-import { ART, ARTS, FOES, SCHOOLS, EVENTS } from '../murim/src/data.js';
+import { resolve, fighter, readTell, choose, botRun, newRun, newBattle, playTurn, botMove, usable, options, comboFor, withCombo, cardArt, upgradeArt, addCard, shopStock, buy, takeGift, endBattle, modsOf } from '../murim/src/sim.js';
+import { ART, ARTS, FOES, SCHOOLS, EVENTS, COMBOS, RELICS, ANCIENTS, ENCH } from '../murim/src/data.js';
 
 let fail = 0;
 const ok = (c, m) => { if (!c) { fail++; console.log('✗', m); } else console.log('✓', m); };
@@ -55,11 +55,11 @@ ok(miss > 150, `안력 0 vs 은형 3: 기색을 거의 못 읽는다 (${miss}/20
 // 버릇 읽기: 중단만 찌르는 상대에겐 중단 반격이 늘어난다
 const foe = F({ n: '적', deck: ['jo', 'jjireum', 'makgi', 'heulgi', 'ssul'] });
 const habit = F({ n: '나', deck: ['jo', 'jjireum', 'ssul', 'makgi', 'heulgi'] });
-const cnt = () => { let n = 0; for (let i = 0; i < 400; i++) if (choose(foe, habit, { smart: 0.9, ai: { atk: 3, def: 2, ctr: 2, qi: 2 } }, { rs: i * 31 + 7 }) === 'heulgi') n++; return n; };
+const cnt = () => { let n = 0; for (let i = 0; i < 400; i++) if (choose(foe, habit, { smart: 0.9, ai: { atk: 3, def: 2, ctr: 2, qi: 2 } }, { rs: i * 31 + 7 }).id === 'heulgi') n++; return n; };
 const before = cnt();
 for (let i = 0; i < 8; i++) { habit.hist.atk += 1; habit.lh[1] += 1; habit.last.push('atk'); }
 const after = cnt();
-ok(after > before * 1.3, `중단 찌르기 버릇을 읽고 흘려내기가 늘어난다 (${before} → ${after} / 400)`);
+ok(after > before * 1.3 || (before === 0 && after > 40), `중단 찌르기 버릇을 읽고 흘려내기가 늘어난다 (${before} → ${after} / 400)`);
 
 // 데이터: 적 덱·기연
 for (const [id, f] of Object.entries(FOES)) for (const a of f.deck) if (!ART[a]) { fail++; console.log('✗ 없는 초식', id, a); }
@@ -79,11 +79,56 @@ let rw = 0, bw = 0;
 for (let i = 0; i < 100; i++) {
   for (const mode of ['rand', 'bot']) {
     const run = newRun('hwa', i * 7 + 1); const Bt = newBattle(run, 'magwang'); let n = 0;
-    while (!Bt.over && n++ < 100) { const u = Bt.P.deck.filter((id) => usable(Bt.P, id)); playTurn(Bt, run, mode === 'bot' ? botMove(Bt) : u[(i * 13 + n * 7) % u.length]); }
+    while (!Bt.over && n++ < 100) { const u = options(Bt).map((o) => o.art).filter((a) => usable(Bt.P, a)); playTurn(Bt, run, mode === 'bot' ? botMove(Bt) : u[(i * 13 + n * 7) % u.length].key); }
     if (Bt.won) mode === 'bot' ? bw++ : rw++;
   }
 }
 ok(bw > rw + 25, `흑풍채주 상대 — 읽고 두면 ${bw}%, 아무렇게나 두면 ${rw}%`);
+
+// ── 덱빌딩·연환 ──
+{
+  const run = newRun('hwa', 99);
+  ok(run.deck.length === 9 && run.deck.every((c) => c.u && ART[c.id]), '시작 덱 9장, 카드마다 고유 번호');
+  const Bt = newBattle(run, 'jol');
+  ok(Bt.hand.length === 5, '손패 5장');
+  const opts = options(Bt).map((o) => o.art.key);
+  ok(opts.includes('jo') && opts.includes('ult'), '운기조식·절초는 늘 고를 수 있다');
+  const total = () => Bt.draw.length + Bt.disc.length + Bt.hand.length;
+  let n = 0; while (!Bt.over && n++ < 30) playTurn(Bt, run, botMove(Bt));
+  ok(total() === 9, `카드는 뽑을·버린·손패 더미를 돌며 사라지지 않는다 (${total()}장)`);
+  run.relics.push('seochal');
+  ok(newBattle(run, 'jol').hand.length === 6, '사부의 서찰: 손패 6장');
+  const up = upgradeArt(ART.nakmae);
+  ok(up.pow > ART.nakmae.pow && up.cost < ART.nakmae.cost && up.n.endsWith('+'), '강화: 위력↑ 내공↓');
+  const c = addCard(run, 'jjireum', 0, 'ye');
+  ok(cardArt(c).pow === ART.jjireum.pow + 3, '각인 「예」: 위력 +3');
+}
+{
+  const f = F({ n: '연', school: 'hwa' });
+  f.seq = [{ t: 'def', id: 'makgi' }, { t: 'ctr', id: 'heulgi' }];
+  ok(comboFor(f, 'jjireum')?.id === 'hubal', '수비 → 반격 → 공격 = 후발제인');
+  ok(withCombo(f, 'jjireum').mul === 1.6, '후발제인: 위력 ×1.6');
+  f.seq = [{ t: 'atk', id: 'nakmae' }];
+  ok(comboFor(f, 'mangae')?.id === 'maehwa', '화산파: 낙매 → 매화만개 = 매화이절');
+  const g = F({ n: '타', school: 'so' }); g.seq = [{ t: 'atk', id: 'nakmae' }];
+  ok(comboFor(g, 'mangae')?.id !== 'maehwa', '다른 문파는 매화이절을 못 쓴다');
+  // 연환 수: 이기면 오르고 피해가 커진다
+  const X = F({ n: 'X' }), Y = F({ n: 'Y' });
+  const base = resolve(X, 'jjireum', Y, 'jo', null).rb.taken; X.chain = 5;
+  const more = resolve(X, 'jjireum', Y, 'jo', null).rb.taken;
+  ok(more > base * 1.3, `연환 5: 피해 ${base} → ${more}`);
+  ok(COMBOS.every((c) => c.seq.every((t) => ['atk', 'def', 'ctr', 'qi', 'feint'].includes(t) || ART[t])), `연환초식 ${COMBOS.length}개 모두 있는 초식으로 이어진다`);
+}
+{
+  const run = newRun('so', 5); run.silver = 999;
+  const st = shopStock(run);
+  ok(st.cards.length === 4 && st.relics.length === 2 && st.pots.length === 2, '객잔: 무공 4 · 법보 2 · 단약 2');
+  ok(buy(run, st, 'relic', 0) && run.relics.length === 1, '법보를 산다');
+  const n0 = run.deck.length; ok(buy(run, st, 'remove', 0, run.deck[0].u) && run.deck.length === n0 - 1, '무공 하나 잊기');
+  for (const a of ANCIENTS) for (const gft of a.gifts) { const r2 = newRun('gae', 7); takeGift(r2, gft); }
+  ok(true, `기인 ${ANCIENTS.length}명 선물 ${ANCIENTS.length * 2}개 오류 없음`);
+  ok(Object.keys(modsOf({ relics: RELICS.map((r) => r.id) })).length > 10, `법보 ${RELICS.length}개 효과 모음`);
+}
 
 console.log(fail ? `\n${fail}개 실패` : '\n모두 통과');
 process.exit(fail ? 1 : 0);
