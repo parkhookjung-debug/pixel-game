@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>합(合) — 무림 대결록</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' shape-rendering='crispEdges'%3E%3Crect width='32' height='32' rx='4' fill='%23b8261e'/%3E%3Cpath fill='%23f4e8c8' d='M15 4h2v6h9v2H6v-2h9zM9 14h14v2H9zm0 4h14v10h-2v-8H11v8H9zm4 4h6v2h-6z'/%3E%3C/svg%3E">
+<style>
+  html, body { margin: 0; height: 100%; background: #0a080c; overflow: hidden; color: #f0e6d0;
+    font-family: "Galmuri11", "DungGeunMo", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; }
+  #wrap { position: fixed; inset: 0; display: grid; place-items: center; }
+  #stage { position: relative; }
+  canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+  #ui { position: absolute; left: 0; top: 0; width: 480px; height: 270px; transform-origin: 0 0; font-size: 9px; line-height: 1.45; user-select: none; }
+  .serif { font-family: "Nanum Myeongjo", "Noto Serif KR", "AppleMyungjo", "Batang", serif; }
+  .hide { display: none !important; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+
+  /* ── 공통 버튼 ── */
+  .btn { background: #2a1a14; border: 1px solid #8a5a34; color: #f4e8c8; padding: 3px 9px; box-shadow: 0 2px 0 #0a0604; }
+  .btn:hover:not(:disabled) { background: #4a2418; border-color: #e8b64a; transform: translateY(-1px); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn.red { background: #6a1414; border-color: #e8483d; }
+
+  /* ── 제목 ── */
+  #title { position: absolute; inset: 0; }
+  #title .logo { position: absolute; left: 22px; top: 18px; }
+  #title .logo .big { font-size: 64px; line-height: 1; color: #f4e8c8; text-shadow: 3px 3px 0 #8a1c1c, 0 0 18px #000; letter-spacing: -.02em; }
+  #title .logo .big small { font-size: 22px; color: #e8b64a; margin-left: 6px; vertical-align: 26px; }
+  #title .logo .sub { font-size: 12px; color: #d8c8a8; margin-top: 4px; letter-spacing: .3em; }
+  #title .seal { position: absolute; left: 150px; top: 16px; width: 26px; height: 26px; background: #b8261e; color: #f4e8c8; font-size: 15px; display: grid; place-items: center; transform: rotate(-6deg); box-shadow: 1px 1px 0 #000; }
+  #schools { position: absolute; left: 18px; bottom: 16px; display: flex; gap: 6px; }
+  .school { width: 112px; background: #140e10e8; border: 1px solid #5a3a2a; padding: 5px; text-align: left; cursor: pointer; }
+  .school:hover { border-color: #e8b64a; background: #24161ae8; transform: translateY(-2px); }
+  .school canvas { width: 40px; height: 40px; float: right; margin: -2px -2px 0 0; }
+  .school b { font-size: 12px; color: #f4e8c8; display: block; }
+  .school .who { color: #a89878; font-size: 8px; }
+  .school .d { clear: both; color: #d8c8a8; font-size: 8px; margin-top: 2px; min-height: 24px; }
+  .school .st { color: #e8b64a; font-size: 8px; margin-top: 2px; }
+  #titleBtns { position: absolute; left: 18px; top: 112px; display: flex; gap: 5px; }
+  #back { position: absolute; right: 6px; bottom: 4px; font-size: 7px; color: #6a5a50; }
+  #back a { color: #8a7a68; }
+
+  /* ── 결투 HUD ── */
+  #duel { position: absolute; inset: 0; pointer-events: none; }
+  #duel > * { pointer-events: auto; }
+  .side { position: absolute; top: 5px; width: 150px; }
+  .side.p { left: 6px; } .side.e { right: 6px; text-align: right; }
+  .side .nm { font-size: 10px; text-shadow: 1px 1px 0 #000; }
+  .side .nm small { color: #e8b64a; font-size: 8px; margin: 0 3px; }
+  .bar { height: 7px; background: #1a1014; border: 1px solid #000; margin-top: 2px; position: relative; overflow: hidden; }
+  .bar i { position: absolute; top: 0; bottom: 0; left: 0; transition: width .35s; }
+  .side.e .bar i { left: auto; right: 0; }
+  .bar.hp i { background: linear-gradient(#ff6a5a, #c0242a); }
+  .bar.qi i { background: linear-gradient(#7ac0ff, #2a6ac0); }
+  .bar.mo i { background: linear-gradient(#ffe08a, #c08a1a); }
+  .bar.mo.full i { background: linear-gradient(#f0c0ff, #a040e0); animation: pulse .6s infinite alternate; }
+  @keyframes pulse { to { filter: brightness(1.5); } }
+  .bar span { position: absolute; left: 3px; top: -2px; font-size: 7px; line-height: 9px; text-shadow: 1px 1px 0 #000; }
+  .side.e .bar span { left: auto; right: 3px; }
+  .tags { font-size: 7px; margin-top: 2px; min-height: 9px; }
+  .tags em { font-style: normal; background: #6a1414; padding: 0 3px; margin-right: 2px; }
+  #turnNo { position: absolute; left: 50%; top: 5px; transform: translateX(-50%); font-size: 11px; color: #e8b64a; text-shadow: 1px 1px 0 #000; }
+  #tell { position: absolute; left: 50%; transform: translateX(-50%); top: 20px; width: 156px; text-align: center; background: #0e0a0ce0; border: 1px solid #5a3a2a; padding: 3px 6px; font-size: 8px; }
+  #tell::after { content: ''; position: absolute; right: -7px; top: 12px; border: 5px solid transparent; border-left-color: #5a3a2a; border-right: 0; }
+  #tell .h { color: #a89878; }
+  #tell .t { font-size: 10px; color: #f4e8c8; }
+  #tell .t.atk { color: #ff7a6a; } #tell .t.def { color: #7ab0ff; } #tell .t.ctr { color: #ffd060; } #tell .t.qi { color: #7ae08a; } #tell .t.ult { color: #e0a0ff; }
+  .dice { display: inline-flex; gap: 2px; vertical-align: middle; margin-right: 3px; }
+  .dice b { width: 10px; height: 10px; background: #f4e8c8; color: #1a0e08; font-size: 8px; line-height: 10px; text-align: center; border-radius: 1px; box-shadow: 1px 1px 0 #000; }
+  #narr { position: absolute; left: 50%; bottom: 66px; transform: translateX(-50%); width: 300px; text-align: center; font-size: 8.5px; background: #0a0608b8; padding: 2px 6px; box-sizing: border-box; color: #f4e8c8; text-shadow: 1px 1px 0 #000, 0 0 6px #000; }
+  #narr:empty { display: none; }
+  #reveal { position: absolute; left: 0; right: 0; top: 60px; pointer-events: none; }
+  #reveal div { position: absolute; transform: translateX(-50%); white-space: nowrap; font-size: 9px; padding: 1px 5px; background: #0a0608d0; border: 1px solid; animation: pop .25s ease-out; }
+  @keyframes pop { from { transform: translate(-50%, 6px) scale(1.3); opacity: 0; } }
+  #stamp { position: absolute; left: 50%; top: 70px; transform: translateX(-50%); text-align: center; pointer-events: none; opacity: 0; }
+  #stamp.on { animation: stamp 1.3s ease-out; }
+  #stamp .k { font-size: 54px; color: #f4e8c8; text-shadow: 3px 3px 0 #8a1c1c, 0 0 20px #a040e0; line-height: 1; }
+  #stamp .n { font-size: 14px; color: #f0c0ff; text-shadow: 1px 1px 0 #000; }
+  @keyframes stamp { 0% { opacity: 0; transform: translateX(-50%) scale(2.2); } 15% { opacity: 1; transform: translateX(-50%) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; } }
+  #cards { position: absolute; left: 0; right: 0; bottom: 4px; display: flex; justify-content: center; gap: 3px; }
+  .card { position: relative; width: var(--cw, 52px); height: 58px; flex: none; background: #1c1414; border: 1px solid #4a3428; padding: 3px 3px; text-align: left; box-shadow: 0 2px 0 #000; overflow: hidden; }
+  .card:not(.off):hover { transform: translateY(-4px); border-color: #f4e8c8; }
+  .card.off { opacity: .38; cursor: default; }
+  .card .k { position: absolute; right: 2px; top: 1px; font-size: 13px; opacity: .9; }
+  .card .nm { font-size: 8px; line-height: 1.15; color: #f4e8c8; padding-right: 12px; word-break: keep-all; }
+  .card .st { position: absolute; left: 3px; bottom: 2px; font-size: 7px; color: #c8b898; line-height: 1.25; }
+  .card .ln { position: absolute; right: 3px; bottom: 3px; display: grid; gap: 1px; }
+  .card .ln i { width: 9px; height: 4px; background: #3a2a24; display: block; }
+  .card .ln i.on { background: currentColor; }
+  .card .ln i.fake { background: transparent; outline: 1px dashed currentColor; outline-offset: -1px; }
+  .card .key { position: absolute; left: 2px; top: -1px; font-size: 6px; color: #6a5a50; display: none; }
+  .card .tg { font-size: 6.5px; color: #e8b64a; line-height: 1.2; }
+  .t-atk { color: #ff7a6a; border-top: 2px solid #e8483d !important; }
+  .t-def { color: #7ab0ff; border-top: 2px solid #4a8fe0 !important; }
+  .t-ctr { color: #ffd060; border-top: 2px solid #e8b64a !important; }
+  .t-qi { color: #7ae08a; border-top: 2px solid #5fc27a !important; }
+  .t-ult { color: #e0a0ff; border-top: 2px solid #b469e8 !important; background: #241430 !important; }
+  #tip { position: absolute; z-index: 30; width: 170px; background: #0e0a0cf2; border: 1px solid #8a5a34; padding: 4px 6px; font-size: 8px; pointer-events: none; display: none; }
+  #tip b { font-size: 10px; }
+  #duelBtns { position: absolute; right: 6px; top: 62px; flex-direction: column; display: flex; gap: 3px; }
+  #duelBtns .btn { font-size: 7px; padding: 1px 5px; }
+
+  /* ── 지도 ── */
+  #map { position: absolute; inset: 0; }
+  #mapHead { position: absolute; left: 8px; top: 8px; width: 104px; color: #2a1a10; }
+  #mapHead b { font-size: 13px; display: block; }
+  #mapHead .sub { font-size: 8px; color: #6a4a2a; }
+  #legend { position: absolute; left: 8px; bottom: 10px; color: #4a3020; font-size: 8px; line-height: 1.7; }
+  #legend i { font-style: normal; display: inline-block; width: 12px; text-align: center; color: #8a1c1c; }
+  .node { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; display: grid; place-items: center; font-size: 10px; color: #2a1a10; pointer-events: none; }
+  .node.boss { font-size: 14px; color: #f4e8c8; width: 24px; height: 24px; margin: -12px 0 0 -12px; }
+  .node.can { pointer-events: auto; cursor: pointer; }
+  .node.done { color: #4a3a2a; opacity: .7; }
+  #status { position: absolute; right: 6px; top: 6px; width: 108px; background: #1a120ef0; border: 1px solid #6a4a2a; padding: 5px 6px; font-size: 8px; color: #f0e6d0; }
+  #status .nm { font-size: 11px; }
+  #status .realm { color: #e8b64a; }
+  #status .row { display: flex; justify-content: space-between; align-items: center; }
+  #status .row .plus { padding: 0 4px; font-size: 8px; margin-left: 3px; }
+  #status .pts { color: #ffd060; margin: 2px 0; }
+  #status hr { border: 0; border-top: 1px solid #4a3428; margin: 3px 0; }
+  #status .btn { width: 100%; margin-top: 3px; font-size: 8px; }
+
+  /* ── 모달(기연·객잔·보상) ── */
+  #modal { position: absolute; inset: 0; background: #0a0608b0; display: grid; place-items: center; z-index: 20; }
+  .paper { width: 340px; max-height: 240px; overflow-y: auto; background: #e4d4b0; color: #2a1a10; border: 2px solid #6a4a2a; box-shadow: 4px 4px 0 #000; padding: 10px 14px; position: relative; }
+  .paper h2 { margin: 0 0 4px; font-size: 15px; color: #6a1414; }
+  .paper .txt { font-size: 9px; line-height: 1.7; margin-bottom: 6px; }
+  .paper .res { font-size: 9px; padding: 4px 6px; background: #d4c094; border-left: 3px solid #8a1c1c; margin: 6px 0; }
+  .paper .gain { color: #6a1414; font-size: 8.5px; }
+  .paper .ch { display: block; width: 100%; text-align: left; margin: 3px 0; background: #f0e4c4; border: 1px solid #8a6a44; padding: 4px 7px; font-size: 9px; color: #2a1a10; }
+  .paper .ch:hover:not(:disabled) { background: #fff4d8; border-color: #6a1414; }
+  .paper .ch:disabled { opacity: .5; cursor: default; }
+  .paper .ch small { color: #8a5a34; margin-left: 4px; }
+  .paper .seal { position: absolute; right: 10px; top: 8px; width: 20px; height: 20px; background: #b8261e; color: #f4e8c8; display: grid; place-items: center; font-size: 12px; transform: rotate(5deg); }
+  .paper .cards { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; margin: 6px 0; }
+  .paper .card { cursor: pointer; }
+  .paper .card.eq { outline: 2px solid #e8b64a; }
+  .bigdice { display: flex; gap: 6px; justify-content: center; margin: 6px 0; align-items: center; font-size: 10px; }
+  .bigdice b { width: 20px; height: 20px; background: #fff8e8; border: 1px solid #2a1a10; display: grid; place-items: center; font-size: 13px; box-shadow: 2px 2px 0 #2a1a10; }
+  .bigdice .ok { color: #2a6a2a; } .bigdice .no { color: #a01414; }
+  .rules td { padding: 1px 4px; font-size: 8px; vertical-align: top; }
+  .rules th { font-size: 8px; text-align: left; padding: 1px 4px; color: #6a1414; }
+
+  #banner { position: absolute; left: 0; right: 0; top: 96px; text-align: center; pointer-events: none; opacity: 0; transition: opacity .3s; z-index: 15; }
+  #banner.on { opacity: 1; }
+  #banner .t { font-size: 22px; color: #f4e8c8; text-shadow: 2px 2px 0 #8a1c1c, 0 0 12px #000; }
+  #banner .s { font-size: 10px; color: #d8c8a8; text-shadow: 1px 1px 0 #000; margin-top: 3px; }
+
+  /* ── 덱빌딩·연환 ── */
+  .chain { display: inline-block; margin: 0 4px; padding: 0 4px; font-size: 8px; color: #1a0e08; background: linear-gradient(#ffe890, #e0a020); box-shadow: 0 0 6px #ffd04088; animation: pulse .5s infinite alternate; }
+  .relic { display: inline-grid; place-items: center; width: 12px; height: 12px; font-size: 8px; background: #3a2414; color: #ffd060; border: 1px solid #a07030; margin: 1px 1px 0 0; vertical-align: middle; cursor: help; }
+  .pot { display: inline-grid; place-items: center; width: 14px; height: 14px; font-size: 9px; background: #14281a; color: #9af0a8; border: 1px solid #4a8a5a; border-radius: 50% 50% 3px 3px; margin-right: 2px; padding: 0; vertical-align: middle; }
+  .pot.empty { background: transparent; border-style: dashed; border-color: #4a3a30; }
+  button.pot:hover { background: #2a5a34; transform: translateY(-1px); }
+  #status .relics { line-height: 1; margin: 2px 0; }
+  #status .pots { margin: 3px 0 1px; }
+  #pots { position: absolute; left: 6px; bottom: 98px; }
+  #piles { position: absolute; left: 6px; bottom: 86px; font-size: 7px; color: #a89878; text-shadow: 1px 1px 0 #000; }
+  #piles .btn { font-size: 7px; padding: 0 4px; margin-left: 3px; }
+  .card { background: linear-gradient(180deg, #2a1c18, #160e0e) !important; box-shadow: 0 2px 0 #000, inset 0 0 0 1px #00000080; }
+  .card::after { content: ''; position: absolute; inset: 2px; border: 1px solid #ffffff10; pointer-events: none; }
+  .card.up .nm { color: #9af0a8; }
+  .card .en { font-weight: normal; font-size: 7px; color: #1a0e08; background: #e8b64a; padding: 0 1px; }
+  .card.combo { box-shadow: 0 0 0 1px #ffd040, 0 0 8px #ffd04099, 0 2px 0 #000; animation: cglow .8s infinite alternate; }
+  @keyframes cglow { to { box-shadow: 0 0 0 1px #fff0a0, 0 0 12px #ffd040cc, 0 2px 0 #000; } }
+  .card .cb { position: absolute; left: -1px; right: -1px; top: -1px; font-size: 6.5px; line-height: 9px; text-align: center; color: #1a0e08; background: linear-gradient(#ffe890, #e0a020); z-index: 1; }
+  .card.combo .k { top: 8px; }
+  .card.combo .nm { margin-top: 7px; }
+  .card .pr { position: absolute; right: 2px; bottom: 12px; font-size: 7px; color: #ffd060; }
+  .paper .card { color: inherit; }
+  .shoprow { display: flex; flex-wrap: wrap; gap: 3px; margin: 3px 0; }
+  .ch.sh { width: auto; flex: 1 1 45%; margin: 0; font-size: 8px; }
+  .cbn { color: #ffd060; font-weight: normal; }
+  .tags em.b { background: #4a4a3a; }
+  #err { position: fixed; left: 8px; bottom: 8px; color: #e66; font: 12px/1.5 system-ui, sans-serif; white-space: pre-wrap; z-index: 99; }
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage">
+  <canvas id="view"></canvas>
+  <div id="ui">
+    <div id="title">
+      <div class="logo serif"><div class="big">合<small>합</small></div><div class="sub">무림 대결록</div></div>
+      <div class="seal serif">俠</div>
+      <div id="titleBtns">
+        <button class="btn hide" id="bCont">이어하기</button>
+        <button class="btn" id="bRules">주고받기 규칙</button>
+      </div>
+      <div id="schools"></div>
+      <div id="back">다른 게임: <a href="../">검 한 자루</a> · <a href="../beat/">박자 주먹</a> · <a href="../horde/">천 번 베기</a></div>
+    </div>
+
+    <div id="duel" class="hide">
+      <div class="side p"><div class="nm" id="pName"></div><div class="bar hp"><i id="pHp"></i><span id="pHpT"></span></div><div class="bar qi"><i id="pQi"></i><span id="pQiT"></span></div><div class="bar mo" id="pMoB"><i id="pMo"></i><span id="pMoT"></span></div><div class="tags" id="pTags"></div></div>
+      <div class="side e"><div class="nm" id="eName"></div><div class="bar hp"><i id="eHp"></i><span id="eHpT"></span></div><div class="bar qi"><i id="eQi"></i><span id="eQiT"></span></div><div class="bar mo" id="eMoB"><i id="eMo"></i><span id="eMoT"></span></div><div class="tags" id="eTags"></div></div>
+      <div id="turnNo" class="serif"></div>
+      <div id="tell"></div>
+      <div id="narr" class="serif"></div>
+      <div id="reveal"></div>
+      <div id="stamp"><div class="k serif" id="stampK">絶</div><div class="n serif" id="stampN"></div></div>
+      <div id="duelBtns"><button class="btn" id="bLog">기록</button><button class="btn" id="bHelp">규칙</button></div>
+      <div id="pots"></div>
+      <div id="piles"></div>
+      <div id="cards"></div>
+    </div>
+
+    <div id="map" class="hide">
+      <div id="mapHead" class="serif"><b id="chName"></b><span class="sub" id="chSub"></span></div>
+      <div id="nodes"></div>
+      <div id="legend"><i>戰</i>결투 <i>強</i>고수<br><i>奇</i>기연 <i>店</i>객잔<br><i>修</i>수련터 <i>師</i>은거고수<br><i>仇</i>숙적</div>
+      <div id="status"></div>
+    </div>
+
+    <div id="banner"><div class="t serif" id="bannerT"></div><div class="s" id="bannerS"></div></div>
+    <div id="modal" class="hide"><div class="paper" id="paper"></div></div>
+    <div id="tip"></div>
+  </div>
+</div></div>
+<div id="err"></div>
+<script type="module" src="src/main.js?v=mxli4hzb"></script>
+</body>
+</html>
