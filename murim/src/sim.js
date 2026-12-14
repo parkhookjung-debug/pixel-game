@@ -1,7 +1,7 @@
 // 합(合) — 규칙. 주고받기 전투(공격·수비·반격·운기·절초) + 덱빌딩(덱에서 손패를 뽑아 한 합에 하나),
 // 연환(연속 승리 배율·연환초식), 기색 읽기(2d6), 버릇을 읽는 AI, 강호 지도·기연·기인·법보·단약·각인·성장.
 // 화면 없이 돌아간다(node 테스트). 상태는 평범한 객체라 JSON으로 저장된다.
-import { ART, ARTS, RARE, SCHOOL, FOES, CHAPTERS, EVENTS, REALMS, LINES, TYPES, DRUNK, COMBOS, CHAIN_MAX, CHAIN_K, ENCH, RELICS, RELIC, POTIONS, POTION, ANCIENTS, PRICE, HAND } from './data.js?v=mxli4hzb';
+import { ART, ARTS, RARE, SCHOOL, FOES, CHAPTERS, EVENTS, REALMS, LINES, TYPES, DRUNK, COMBOS, CHAIN_MAX, CHAIN_K, ENCH, RELICS, RELIC, POTIONS, POTION, ANCIENTS, PRICE, HAND } from './data.js?v=mxn0e3x8';
 
 // ── 난수: 상태를 o.rs에 둔다 ──
 export function rnd(o) {

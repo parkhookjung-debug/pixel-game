@@ -1,8 +1,8 @@
 // 박자 주먹 — 흐름·입력·시계. 화면과 판정은 모두 오디오 시계로 계산한 곡 시간을 쓴다.
-import { newGame, step, bot, rank, intro } from './sim.js?v=mxk3zksr';
-import { STAGES, BOSSES } from './data.js?v=mxk3zksr';
-import { Music, makeSong } from './music.js?v=mxk3zksr';
-import { render, W, H } from './render.js?v=mxk3zksr';
+import { newGame, step, bot, rank, intro } from './sim.js?v=mxn0e3x8';
+import { STAGES, BOSSES } from './data.js?v=mxn0e3x8';
+import { Music, makeSong } from './music.js?v=mxn0e3x8';
+import { render, W, H } from './render.js?v=mxn0e3x8';
 
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);

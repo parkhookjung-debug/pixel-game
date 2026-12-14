@@ -1,8 +1,8 @@
 // 합(合) — 흐름·입력·화면 글자. 규칙은 sim.js, 그림은 render.js.
-import * as S from './sim.js?v=mxli4hzb';
-import { ART, TYPES, LINES, SCHOOLS, SCHOOL, CHAPTERS, NODES, REALMS, STATS, COMBOS, ENCH, RELIC, RELICS, POTION, ANCIENTS, PRICE } from './data.js?v=mxli4hzb';
-import { makeRenderer, W, H } from './render.js?v=mxli4hzb';
-import { Sfx } from './audio.js?v=mxli4hzb';
+import * as S from './sim.js?v=mxn0e3x8';
+import { ART, TYPES, LINES, SCHOOLS, SCHOOL, CHAPTERS, NODES, REALMS, STATS, COMBOS, ENCH, RELIC, RELICS, POTION, ANCIENTS, PRICE } from './data.js?v=mxn0e3x8';
+import { makeRenderer, W, H } from './render.js?v=mxn0e3x8';
+import { Sfx } from './audio.js?v=mxn0e3x8';
 
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);

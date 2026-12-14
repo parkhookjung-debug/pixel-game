@@ -1,7 +1,7 @@
 // 합(合) — 그리기. 240x135 도트 화면(정수 배율로 키움). 한국어 글자는 DOM(main.js).
 // render는 sim의 상태를 읽기만 한다. 한 합의 연출은 play(res)로 시작해 약 1.5초 동안 흐른다.
-import { canvas, parts, LOOKS, OUT } from './art.js?v=mxli4hzb';
-import { ART } from './data.js?v=mxli4hzb';
+import { canvas, parts, LOOKS, OUT } from './art.js?v=mxn0e3x8';
+import { ART } from './data.js?v=mxn0e3x8';
 const artOf = (a) => (typeof a === 'string' ? ART[a] : a);
 
 export const W = 240, H = 135;

@@ -1,11 +1,11 @@
 // main.js — pixelcore 앱 하나, 장면 하나. 입력 → sim → 그리기.
 import { createApp, registerSynthAlias } from '../engine/pixelcore.js';
-import { createSim, W, H, STAGES } from './sim.js?v=mxk3zksr';
-import { bakeStage, envFor, ambFor, rampForEnemy, drawPlayer, drawEnemy, drawProjs, drawFx, drawHidden, drawWorldText, drawWorldText2d, disintegrate } from './render.js?v=mxk3zksr';
-import { startFallback } from './fallback.js?v=mxk3zksr';
-import { ELEMS } from './data.js?v=mxk3zksr';
-import { createHud, loadDex } from './hud.js?v=mxk3zksr';
-import { loadForge, saveForge, checkUnlocks, swordOptions } from './forge.js?v=mxk3zksr';
+import { createSim, W, H, STAGES } from './sim.js?v=mxn0e3x8';
+import { bakeStage, envFor, ambFor, rampForEnemy, drawPlayer, drawEnemy, drawProjs, drawFx, drawHidden, drawWorldText, drawWorldText2d, disintegrate } from './render.js?v=mxn0e3x8';
+import { startFallback } from './fallback.js?v=mxn0e3x8';
+import { ELEMS } from './data.js?v=mxn0e3x8';
+import { createHud, loadDex } from './hud.js?v=mxn0e3x8';
+import { loadForge, saveForge, checkUnlocks, swordOptions } from './forge.js?v=mxn0e3x8';
 
 const KEYS = {
   ArrowLeft: ['left'], KeyA: ['left'], ArrowRight: ['right'], KeyD: ['right'], ArrowUp: ['up'], KeyW: ['up'], ArrowDown: ['down'], KeyS: ['down'],
